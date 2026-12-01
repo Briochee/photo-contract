@@ -16,7 +16,7 @@ import {
 } from '../components/common/Ui'
 import { api } from '../services/api'
 import { invoiceSchema } from '../schemas'
-import type { InvoicePayload } from '../types'
+import type { InvoicePayload, LineItem } from '../types'
 import { dateLabel, money, todayIso } from '../utils/format'
 import { calculateTaxCents, decimalToCents, lineAmountCents } from '../utils/money'
 
@@ -51,6 +51,16 @@ function addDays(iso: string, days: number): string {
   result.setDate(result.getDate() + days)
   const local = new Date(result.getTime() - result.getTimezoneOffset() * 60_000)
   return local.toISOString().slice(0, 10)
+}
+
+function hasExpenseLine(
+  lineItems: readonly { source_expense_id?: unknown }[],
+  expenseId: number,
+): boolean {
+  return lineItems.some((line) => {
+    const sourceId = line.source_expense_id
+    return sourceId != null && sourceId !== '' && Number(sourceId) === expenseId
+  })
 }
 
 function invoiceValidationMessages(value: unknown, path: string[] = []): string[] {
@@ -284,6 +294,22 @@ export function InvoiceEditorPage() {
     0,
   )
   const calculatedTax = calculateTaxCents(subtotalCents, taxMode, taxRate, manualTax)
+  const expenseIsOnInvoice = (expenseId: number) =>
+    hasExpenseLine(lines, expenseId) ||
+    hasExpenseLine(lineArray.fields, expenseId) ||
+    hasExpenseLine(form.getValues('line_items'), expenseId)
+  const addApprovedExpense = (item: LineItem) => {
+    if (item.id == null || expenseIsOnInvoice(item.id)) return
+    lineArray.append({
+      description: item.description,
+      quantity: item.quantity,
+      unit: item.unit,
+      unit_rate: item.unit_rate,
+      category: 'expense',
+      source_booking_line_item_id: null,
+      source_expense_id: item.id,
+    })
+  }
 
   return (
     <>
@@ -477,24 +503,15 @@ export function InvoiceEditorPage() {
                     .filter(
                       (item) =>
                         item.authorization_status === 'approved' &&
-                        !lines.some((line) => line.source_expense_id === item.id),
+                        item.id != null &&
+                        !expenseIsOnInvoice(item.id),
                     )
                     .map((item) => (
                       <button
                         key={item.id}
                         type="button"
                         className="text-button"
-                        onClick={() =>
-                          lineArray.append({
-                            description: item.description,
-                            quantity: item.quantity,
-                            unit: item.unit,
-                            unit_rate: item.unit_rate,
-                            category: 'expense',
-                            source_booking_line_item_id: null,
-                            source_expense_id: item.id!,
-                          })
-                        }
+                        onClick={() => addApprovedExpense(item)}
                       >
                         + Add {item.description} · {money(item.amount_cents)}
                       </button>
