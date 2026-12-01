@@ -589,41 +589,45 @@ export function InvoiceEditorPage() {
                 <span className="muted">Issued {dateLabel(invoice.issued_at)}</span>
               )}
             </div>
-            <div className="action-row">
-              <PdfPreview request={{ document_type: 'invoice', entity_id: invoice.id }} />
-              {invoice.record_status === 'draft' && (
-                <>
+            <div className="invoice-document-review">
+              <div className="invoice-document-preview">
+                <PdfPreview request={{ document_type: 'invoice', entity_id: invoice.id }} />
+              </div>
+              <div className="invoice-document-actions">
+                {invoice.record_status === 'draft' && (
+                  <>
+                    <button
+                      className="button"
+                      disabled={generated.isPending}
+                      onClick={() => generated.mutate()}
+                    >
+                      {generated.isPending ? 'Saving…' : 'Save draft PDF'}
+                    </button>
+                    <button
+                      className="button button--primary"
+                      disabled={issue.isPending}
+                      onClick={() => issue.mutate()}
+                    >
+                      {issue.isPending ? 'Issuing…' : 'Issue invoice · save final PDF'}
+                    </button>
+                  </>
+                )}
+                {invoice.record_status === 'issued' && (
                   <button
                     className="button"
                     disabled={generated.isPending}
                     onClick={() => generated.mutate()}
                   >
-                    {generated.isPending ? 'Saving…' : 'Save draft PDF'}
+                    {generated.isPending
+                      ? 'Generating…'
+                      : lastGeneratedName.startsWith(
+                            'Invoice issued; PDF generation needs attention:',
+                          )
+                        ? 'Retry final PDF save'
+                        : 'Save another final PDF version'}
                   </button>
-                  <button
-                    className="button button--primary"
-                    disabled={issue.isPending}
-                    onClick={() => issue.mutate()}
-                  >
-                    {issue.isPending ? 'Issuing…' : 'Issue invoice · save final PDF'}
-                  </button>
-                </>
-              )}
-              {invoice.record_status === 'issued' && (
-                <button
-                  className="button"
-                  disabled={generated.isPending}
-                  onClick={() => generated.mutate()}
-                >
-                  {generated.isPending
-                    ? 'Generating…'
-                    : lastGeneratedName.startsWith(
-                          'Invoice issued; PDF generation needs attention:',
-                        )
-                      ? 'Retry final PDF save'
-                      : 'Save another final PDF version'}
-                </button>
-              )}
+                )}
+              </div>
             </div>
             <p className="muted">
               Save changes before previewing. Draft PDFs are review copies. Issuing freezes the

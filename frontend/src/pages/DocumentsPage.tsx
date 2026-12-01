@@ -321,7 +321,11 @@ export function DocumentsPage() {
         <Panel shadow>
           <div className="section-heading">
             <h2>Saved document preview</h2>
-            <button className="button button--quiet" onClick={() => setPreviewId(null)}>
+            <button
+              className="button button--quiet"
+              type="button"
+              onClick={() => setPreviewId(null)}
+            >
               Close
             </button>
           </div>

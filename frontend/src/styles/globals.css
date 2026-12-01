@@ -148,6 +148,7 @@ h3 {
 .action-row {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 0.65rem;
 }
 .form-grid {
@@ -357,9 +358,15 @@ th.numeric {
 }
 .pdf-preview {
   width: 100%;
-  min-height: 640px;
+  height: min(68vh, 720px);
+  min-height: 420px;
   border: 1px solid var(--line-strong);
   background: white;
+}
+.pdf-preview-section {
+  width: 100%;
+  min-width: 0;
+  align-self: start;
 }
 .search-row,
 .filter-row {
@@ -550,10 +557,23 @@ th.numeric {
   align-items: start;
   gap: 1rem;
 }
+.invoice-document-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.38fr);
+  align-items: start;
+  gap: 1rem;
+}
 .booking-document-preview {
   min-width: 0;
 }
+.invoice-document-preview {
+  min-width: 0;
+}
 .booking-document-preview .pdf-preview {
+  height: min(68vh, 720px);
+  min-height: 420px;
+}
+.invoice-document-preview .pdf-preview {
   height: min(68vh, 720px);
   min-height: 420px;
 }
@@ -563,7 +583,19 @@ th.numeric {
   gap: 0.65rem;
   min-width: 0;
 }
+.invoice-document-actions {
+  display: grid;
+  align-content: start;
+  gap: 0.65rem;
+  min-width: 0;
+}
 .booking-document-actions > .button {
+  width: 100%;
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+}
+.invoice-document-actions > .button {
   width: 100%;
   justify-content: center;
   text-align: center;
@@ -926,6 +958,13 @@ th.numeric {
   .field--wide {
     grid-column: auto;
   }
+  .save-bar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .save-bar > .button {
+    width: 100%;
+  }
   .panel {
     padding: 1rem;
   }
@@ -941,7 +980,14 @@ th.numeric {
   .booking-document-review {
     grid-template-columns: minmax(0, 1fr);
   }
+  .invoice-document-review {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .booking-document-preview .pdf-preview {
+    height: min(62vh, 640px);
+    min-height: 360px;
+  }
+  .invoice-document-preview .pdf-preview {
     height: min(62vh, 640px);
     min-height: 360px;
   }

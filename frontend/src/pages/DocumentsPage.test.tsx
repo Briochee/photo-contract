@@ -65,6 +65,24 @@ describe('DocumentsPage', () => {
     )
   })
 
+  it('closes a saved PDF preview from its preview panel', async () => {
+    const user = userEvent.setup()
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <DocumentsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Preview' }))
+    expect(await screen.findByTitle('Saved document PDF preview')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByTitle('Saved document PDF preview')).not.toBeInTheDocument()
+  })
+
   it('shows the original as finalized and nests its signed copy beneath it', async () => {
     vi.mocked(api.documents).mockResolvedValue([
       {

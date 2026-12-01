@@ -15,6 +15,11 @@ export function PdfPreview({ request, leadingAction, trailingAction }: Props) {
   const [url, setUrl] = useState<string | null>(null)
   const preview = useMutation({ mutationFn: api.previewDocument, onSuccess: setUrl })
 
+  const closePreview = () => {
+    setUrl(null)
+    preview.reset()
+  }
+
   useEffect(
     () => () => {
       if (url) URL.revokeObjectURL(url)
@@ -23,8 +28,8 @@ export function PdfPreview({ request, leadingAction, trailingAction }: Props) {
   )
 
   return (
-    <div className="stack">
-      <div className="action-row">
+    <div className="stack pdf-preview-section">
+      <div className="action-row pdf-preview-controls">
         {leadingAction}
         <button
           className="button button--quiet"
@@ -39,6 +44,11 @@ export function PdfPreview({ request, leadingAction, trailingAction }: Props) {
           <a className="button button--quiet" href={url} target="_blank" rel="noreferrer">
             Open preview
           </a>
+        )}
+        {url && (
+          <button className="button button--quiet" type="button" onClick={closePreview}>
+            Close preview
+          </button>
         )}
       </div>
       <ErrorMessage error={preview.error} />
