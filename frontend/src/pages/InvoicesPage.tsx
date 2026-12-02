@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -13,7 +13,21 @@ import { api } from '../services/api'
 import { dateLabel, money } from '../utils/format'
 
 export function InvoicesPage() {
+  const queryClient = useQueryClient()
   const invoices = useQuery({ queryKey: ['invoices'], queryFn: api.invoices })
+  const deleteInvoice = useMutation({
+    mutationFn: api.deleteInvoice,
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['invoices'] }),
+        queryClient.invalidateQueries({ queryKey: ['booking'] }),
+        queryClient.invalidateQueries({ queryKey: ['client'] }),
+        queryClient.invalidateQueries({ queryKey: ['clients'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+        queryClient.invalidateQueries({ queryKey: ['documents'] }),
+      ])
+    },
+  })
   const [status, setStatus] = useState('all')
   const filtered = useMemo(
     () => invoices.data?.filter((invoice) => status === 'all' || invoice.status === status) ?? [],
@@ -33,6 +47,7 @@ export function InvoicesPage() {
       />
       <Panel>
         <ErrorMessage error={invoices.error} />
+        <ErrorMessage error={deleteInvoice.error} />
         <div className="filter-row filter-row--single">
           <div className="field">
             <label htmlFor="invoice-status">Status</label>
@@ -65,7 +80,7 @@ export function InvoicesPage() {
                   <th>Status</th>
                   <th className="numeric">Total</th>
                   <th className="numeric">Balance</th>
-                  <th></th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -93,7 +108,25 @@ export function InvoicesPage() {
                     <td className="numeric">{money(invoice.total_cents)}</td>
                     <td className="numeric">{money(invoice.balance_due_cents)}</td>
                     <td>
-                      <Link to={`/invoices/${invoice.id}`}>Open →</Link>
+                      <div className="invoice-row-actions">
+                        <Link to={`/invoices/${invoice.id}`}>Open →</Link>
+                        {invoice.record_status === 'draft' && (
+                          <button
+                            className="text-button text-button--danger"
+                            type="button"
+                            disabled={deleteInvoice.isPending}
+                            aria-label={`Delete draft invoice ${invoice.invoice_ref}`}
+                            onClick={() => {
+                              const confirmed = window.confirm(
+                                `Delete draft invoice ${invoice.invoice_ref}? Saved PDFs and uploaded files will remain in Documents without an invoice link. Issued invoices cannot be deleted.`,
+                              )
+                              if (confirmed) deleteInvoice.mutate(invoice.id)
+                            }}
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

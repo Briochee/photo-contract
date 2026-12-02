@@ -126,6 +126,7 @@ export const api = {
   ) => request(`/api/bookings/${id}/amendments`, json('POST', value)),
   invoices: () => request<Invoice[]>('/api/invoices'),
   invoice: (id: number) => request<Invoice>(`/api/invoices/${id}`),
+  deleteInvoice: (id: number) => request<void>(`/api/invoices/${id}`, json('DELETE')),
   createInvoice: (value: InvoicePayload) => request<Invoice>('/api/invoices', json('POST', value)),
   updateInvoice: (id: number, value: InvoicePayload) =>
     request<Invoice>(`/api/invoices/${id}`, json('PATCH', value)),

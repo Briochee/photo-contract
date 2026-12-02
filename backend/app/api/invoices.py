@@ -1,13 +1,16 @@
 """Draft invoices, issuance snapshots, revisions, and recorded payments."""
 
+import json
 from datetime import UTC, date, datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from backend.app.database import get_session
-from backend.app.models import Booking, Invoice, Payment
+from backend.app.logging_config import activity
+from backend.app.models import Booking, GeneratedDocument, Invoice, Payment
 from backend.app.schemas import InvoiceInput, PaymentInput
 from backend.app.services.documents import document_context
 from backend.app.services.domain import (
@@ -31,6 +34,58 @@ def list_invoices(session: Session = Depends(get_session)):
         .order_by(Invoice.invoice_date.desc())
     ).all()
     return [invoice_values(get_invoice(session, row.id)) for row in rows]
+
+
+@router.delete("/{invoice_id}", status_code=204)
+def delete_invoice(invoice_id: int, session: Session = Depends(get_session)) -> Response:
+    """Delete an unissued draft while preserving and detaching its saved documents."""
+    invoice = get_invoice(session, invoice_id)
+    if invoice is None:
+        raise HTTPException(404, "Invoice not found")
+    if invoice.status != "draft" or invoice.issued_at or invoice.issued_snapshot_json:
+        raise HTTPException(409, "Only unissued draft invoices can be deleted")
+    if invoice.payments:
+        raise HTTPException(409, "Invoices with recorded payments cannot be deleted")
+    if invoice.revisions:
+        raise HTTPException(409, "Invoices referenced by a revision cannot be deleted")
+
+    reference = invoice.invoice_ref
+    try:
+        documents = session.scalars(
+            select(GeneratedDocument).where(GeneratedDocument.invoice_id == invoice_id)
+        ).all()
+        for document in documents:
+            document.invoice_id = None
+            if document.document_type != "uploaded_file":
+                continue
+            try:
+                metadata = json.loads(document.source_snapshot_json)
+            except (TypeError, ValueError):
+                metadata = None
+            if (
+                isinstance(metadata, dict)
+                and metadata.get("related_entity_type") == "invoice"
+                and str(metadata.get("related_entity_id")) == str(invoice_id)
+            ):
+                metadata["related_entity_type"] = None
+                metadata["related_entity_id"] = None
+                metadata["related_reference"] = None
+                document.source_snapshot_json = json.dumps(metadata, separators=(",", ":"))
+
+        session.delete(invoice)
+        session.commit()
+    except IntegrityError as exc:
+        session.rollback()
+        raise HTTPException(
+            409, "This invoice is still referenced by a protected financial record"
+        ) from exc
+    except SQLAlchemyError as exc:
+        session.rollback()
+        activity.error("invoice_delete_failed id=%d error=%s", invoice_id, type(exc).__name__)
+        raise HTTPException(503, "The invoice could not be deleted. Please try again.") from exc
+
+    activity.info("invoice_deleted ref=%s", reference)
+    return Response(status_code=204)
 
 
 @router.post("", status_code=201)

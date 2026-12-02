@@ -80,6 +80,7 @@ def test_related_files_attach_to_final_agreement_booking_and_invoice(
     invoice = invoice_response.json()
     issued = client.post(f"/api/invoices/{invoice['id']}/issue")
     assert issued.status_code == 200, issued.text
+    assert client.delete(f"/api/invoices/{invoice['id']}").status_code == 409
 
     attachments = [
         ("agreement", agreement_id, b"%PDF-signed-contract", "signed-contract.pdf"),
@@ -138,6 +139,55 @@ def test_related_files_attach_to_final_agreement_booking_and_invoice(
     )
     assert draft_booking_response.status_code == 201, draft_booking_response.text
     draft_booking = draft_booking_response.json()
+    draft_booking_line = draft_booking["line_items"][0]
+    draft_invoice_response = client.post(
+        "/api/invoices",
+        json={
+            "booking_id": draft_booking["id"],
+            "invoice_date": "2026-11-10",
+            "due_date": "2026-11-25",
+            "tax_mode": "none",
+            "tax_rate": "0",
+            "manual_tax": "0",
+            "notes": "",
+            "line_items": [
+                {
+                    "source_booking_line_item_id": draft_booking_line["id"],
+                    "source_expense_id": None,
+                    "description": draft_booking_line["description"],
+                    "quantity": draft_booking_line["quantity"],
+                    "unit": draft_booking_line["unit"],
+                    "unit_rate": draft_booking_line["unit_rate"],
+                }
+            ],
+        },
+    )
+    assert draft_invoice_response.status_code == 201, draft_invoice_response.text
+    draft_invoice = draft_invoice_response.json()
+    invoice_attachment = client.post(
+        "/api/documents/attach",
+        params={
+            "entity_type": "invoice",
+            "entity_id": draft_invoice["id"],
+            "filename": "draft-invoice-reference.pdf",
+        },
+        content=b"%PDF-draft-invoice-reference",
+        headers={"content-type": "application/pdf"},
+    )
+    assert invoice_attachment.status_code == 201, invoice_attachment.text
+    deleted_invoice = client.delete(f"/api/invoices/{draft_invoice['id']}")
+    assert deleted_invoice.status_code == 204, deleted_invoice.text
+    assert client.get(f"/api/invoices/{draft_invoice['id']}").status_code == 404
+    detached_invoice_file = client.get(f"/api/documents/{invoice_attachment.json()['id']}").json()
+    assert detached_invoice_file["invoice_id"] is None
+    assert detached_invoice_file["related_entity_type"] is None
+    assert detached_invoice_file["related_entity_id"] is None
+    assert detached_invoice_file["related_reference"] is None
+    assert (
+        client.get(f"/api/documents/{detached_invoice_file['id']}/download").content
+        == b"%PDF-draft-invoice-reference"
+    )
+
     draft_attachment = client.post(
         "/api/documents/attach",
         params={
