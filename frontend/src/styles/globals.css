@@ -368,6 +368,22 @@ th.numeric {
   min-width: 0;
   align-self: start;
 }
+.pdf-preview-controls {
+  width: 100%;
+  min-width: 0;
+  flex-wrap: nowrap;
+  align-items: center;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.pdf-preview-controls > * {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.pdf-preview-controls [aria-disabled='true'] {
+  opacity: 0.58;
+  pointer-events: none;
+}
 .search-row,
 .filter-row {
   display: grid;
@@ -489,6 +505,12 @@ th.numeric {
   gap: 0.4rem;
   padding-top: 0.6rem;
 }
+.invoice-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  white-space: nowrap;
+}
 .text-button {
   display: inline-block;
   border: 0;
@@ -550,56 +572,6 @@ th.numeric {
 }
 .acceptance-controls .inline-note {
   grid-column: 1 / -1;
-}
-.booking-document-review {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.38fr);
-  align-items: start;
-  gap: 1rem;
-}
-.invoice-document-review {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.38fr);
-  align-items: start;
-  gap: 1rem;
-}
-.booking-document-preview {
-  min-width: 0;
-}
-.invoice-document-preview {
-  min-width: 0;
-}
-.booking-document-preview .pdf-preview {
-  height: min(68vh, 720px);
-  min-height: 420px;
-}
-.invoice-document-preview .pdf-preview {
-  height: min(68vh, 720px);
-  min-height: 420px;
-}
-.booking-document-actions {
-  display: grid;
-  align-content: start;
-  gap: 0.65rem;
-  min-width: 0;
-}
-.invoice-document-actions {
-  display: grid;
-  align-content: start;
-  gap: 0.65rem;
-  min-width: 0;
-}
-.booking-document-actions > .button {
-  width: 100%;
-  justify-content: center;
-  text-align: center;
-  white-space: normal;
-}
-.invoice-document-actions > .button {
-  width: 100%;
-  justify-content: center;
-  text-align: center;
-  white-space: normal;
 }
 .booking-signed-copy {
   grid-column: 1 / -1;
@@ -977,22 +949,9 @@ th.numeric {
   .booking-signed-copy {
     grid-template-columns: 1fr;
   }
-  .booking-document-review {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .invoice-document-review {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .booking-document-preview .pdf-preview {
+  .pdf-preview {
     height: min(62vh, 640px);
     min-height: 360px;
-  }
-  .invoice-document-preview .pdf-preview {
-    height: min(62vh, 640px);
-    min-height: 360px;
-  }
-  .agreement-actions .action-row {
-    flex-wrap: wrap;
   }
   .acceptance-fields > .button {
     grid-column: auto;

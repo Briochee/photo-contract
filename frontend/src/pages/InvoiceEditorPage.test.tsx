@@ -177,6 +177,13 @@ describe('InvoiceEditorPage', () => {
     await screen.findByText('Portrait session')
     expect(screen.queryByRole('button', { name: /Add Parking/ })).not.toBeInTheDocument()
 
+    const previewToolbar = screen.getByRole('button', { name: 'Preview PDF' }).parentElement
+    expect(previewToolbar).toHaveClass('pdf-preview-controls')
+    expect(previewToolbar).toContainElement(screen.getByRole('button', { name: 'Save draft PDF' }))
+    expect(previewToolbar).toContainElement(
+      screen.getByRole('button', { name: 'Issue invoice · save final PDF' }),
+    )
+
     const addAssistant = await screen.findByRole('button', { name: /Add Assistant coverage/ })
     await user.click(addAssistant)
 

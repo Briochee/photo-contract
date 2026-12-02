@@ -30,17 +30,25 @@ describe('PdfPreview', () => {
       </QueryClientProvider>,
     )
 
+    const openPreview = screen.getByText('Open preview')
+    const closePreview = screen.getByRole('button', { name: 'Close preview' })
+    expect(openPreview).toHaveAttribute('aria-disabled', 'true')
+    expect(closePreview).toBeDisabled()
+
     await user.click(screen.getByRole('button', { name: 'Preview PDF' }))
     expect(await screen.findByTitle('PDF document preview')).toHaveAttribute(
       'src',
       'blob:temporary-preview',
     )
 
-    await user.click(screen.getByRole('button', { name: 'Close preview' }))
+    expect(closePreview).toBeEnabled()
+    await user.click(closePreview)
 
     await waitFor(() => {
       expect(screen.queryByTitle('PDF document preview')).not.toBeInTheDocument()
       expect(revokeObjectURL).toHaveBeenCalledWith('blob:temporary-preview')
+      expect(screen.getByText('Open preview')).toHaveAttribute('aria-disabled', 'true')
+      expect(closePreview).toBeDisabled()
     })
   })
 })

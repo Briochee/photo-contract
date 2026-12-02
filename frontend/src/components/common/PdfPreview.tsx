@@ -39,17 +39,25 @@ export function PdfPreview({ request, leadingAction, trailingAction }: Props) {
         >
           {preview.isPending ? 'Preparing preview…' : 'Preview PDF'}
         </button>
+        <a
+          className="button button--quiet"
+          href={url ?? undefined}
+          target="_blank"
+          rel="noreferrer"
+          aria-disabled={!url}
+          tabIndex={url ? undefined : -1}
+        >
+          Open preview
+        </a>
+        <button
+          className="button button--quiet"
+          type="button"
+          disabled={!url}
+          onClick={closePreview}
+        >
+          Close preview
+        </button>
         {trailingAction}
-        {url && (
-          <a className="button button--quiet" href={url} target="_blank" rel="noreferrer">
-            Open preview
-          </a>
-        )}
-        {url && (
-          <button className="button button--quiet" type="button" onClick={closePreview}>
-            Close preview
-          </button>
-        )}
       </div>
       <ErrorMessage error={preview.error} />
       {url && <iframe className="pdf-preview" src={url} title="PDF document preview" />}
