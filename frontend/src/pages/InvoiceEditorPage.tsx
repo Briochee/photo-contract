@@ -18,7 +18,12 @@ import { api } from '../services/api'
 import { invoiceSchema } from '../schemas'
 import type { InvoicePayload, LineItem } from '../types'
 import { dateLabel, money, todayIso } from '../utils/format'
-import { calculateTaxCents, decimalToCents, lineAmountCents } from '../utils/money'
+import {
+  calculatePaymentServiceFeeCents,
+  calculateTaxCents,
+  decimalToCents,
+  lineAmountCents,
+} from '../utils/money'
 
 type FormInput = z.input<typeof invoiceSchema>
 type Values = z.output<typeof invoiceSchema>
@@ -134,6 +139,11 @@ export function InvoiceEditorPage() {
   const [paymentMethod, setPaymentMethod] = useState('')
   const [paymentReference, setPaymentReference] = useState('')
   const [paymentNotes, setPaymentNotes] = useState('')
+  const [paymentServiceFeeMode, setPaymentServiceFeeMode] = useState<
+    'none' | 'fixed' | 'percentage'
+  >('none')
+  const [paymentServiceFeeValue, setPaymentServiceFeeValue] = useState('0')
+  const [paymentMessage, setPaymentMessage] = useState('')
   const [lastGeneratedName, setLastGeneratedName] = useState('')
   const [validationError, setValidationError] = useState('')
 
@@ -259,9 +269,15 @@ export function InvoiceEditorPage() {
         method: paymentMethod,
         reference: paymentReference,
         notes: paymentNotes,
+        service_fee_mode: paymentServiceFeeMode,
+        service_fee_value: paymentServiceFeeValue,
       }),
-    onSuccess: async () => {
+    onSuccess: async (updatedInvoice) => {
       setPaymentAmount('')
+      setPaymentServiceFeeMode('none')
+      setPaymentServiceFeeValue('0')
+      setPaymentMessage('Payment recorded. The invoice balance reflects the full amount paid.')
+      queryClient.setQueryData(['invoice', updatedInvoice.id], updatedInvoice)
       await invalidate()
     },
   })
@@ -294,6 +310,17 @@ export function InvoiceEditorPage() {
     0,
   )
   const calculatedTax = calculateTaxCents(subtotalCents, taxMode, taxRate, manualTax)
+  const paymentAmountCents = decimalToCents(paymentAmount)
+  const isFinalPayment = Boolean(
+    invoice && invoice.balance_due_cents > 0 && paymentAmountCents === invoice.balance_due_cents,
+  )
+  const paymentServiceFeeCents = isFinalPayment
+    ? calculatePaymentServiceFeeCents(
+        paymentAmountCents,
+        paymentServiceFeeMode,
+        paymentServiceFeeValue,
+      )
+    : 0
   const expenseIsOnInvoice = (expenseId: number) =>
     hasExpenseLine(lines, expenseId) ||
     hasExpenseLine(lineArray.fields, expenseId) ||
@@ -335,7 +362,6 @@ export function InvoiceEditorPage() {
             bookingQuery.error ||
             save.error ||
             issue.error ||
-            payment.error ||
             revision.error ||
             generated.error
           }
@@ -654,8 +680,17 @@ export function InvoiceEditorPage() {
                 <p>
                   Balance due: <strong>{money(invoice.balance_due_cents)}</strong>
                 </p>
+                <ErrorMessage error={payment.error} />
+                {paymentMessage && <p role="status">{paymentMessage}</p>}
                 {invoice.balance_due_cents > 0 && (
-                  <div className="form-grid">
+                  <form
+                    className="form-grid"
+                    onSubmit={(event) => {
+                      event.preventDefault()
+                      setPaymentMessage('')
+                      payment.mutate()
+                    }}
+                  >
                     <div className="field">
                       <label htmlFor="payment-date">Payment date</label>
                       <input
@@ -671,7 +706,11 @@ export function InvoiceEditorPage() {
                         id="payment-amount"
                         inputMode="decimal"
                         value={paymentAmount}
-                        onChange={(event) => setPaymentAmount(event.target.value)}
+                        onChange={(event) => {
+                          setPaymentAmount(event.target.value)
+                          setPaymentMessage('')
+                        }}
+                        required
                       />
                     </div>
                     <div className="field">
@@ -699,22 +738,75 @@ export function InvoiceEditorPage() {
                         onChange={(event) => setPaymentNotes(event.target.value)}
                       />
                     </div>
+                    {isFinalPayment && (
+                      <>
+                        <div className="field">
+                          <label htmlFor="payment-service-fee-mode">Service fee</label>
+                          <select
+                            id="payment-service-fee-mode"
+                            value={paymentServiceFeeMode}
+                            onChange={(event) =>
+                              setPaymentServiceFeeMode(
+                                event.target.value as 'none' | 'fixed' | 'percentage',
+                              )
+                            }
+                          >
+                            <option value="none">No service fee</option>
+                            <option value="fixed">Exact amount</option>
+                            <option value="percentage">Percentage of payment</option>
+                          </select>
+                        </div>
+                        {paymentServiceFeeMode !== 'none' && (
+                          <div className="field">
+                            <label htmlFor="payment-service-fee-value">
+                              {paymentServiceFeeMode === 'fixed'
+                                ? 'Fee amount ($)'
+                                : 'Fee rate (%)'}
+                            </label>
+                            <input
+                              id="payment-service-fee-value"
+                              inputMode="decimal"
+                              value={paymentServiceFeeValue}
+                              onChange={(event) => setPaymentServiceFeeValue(event.target.value)}
+                              required
+                            />
+                            <small className="field-hint">
+                              Recorded separately from the invoice balance.
+                            </small>
+                          </div>
+                        )}
+                        {paymentServiceFeeMode !== 'none' && (
+                          <p className="field--wide muted" role="status">
+                            Fee withheld: {money(paymentServiceFeeCents)} · Estimated net received:{' '}
+                            {money(Math.max(paymentAmountCents - paymentServiceFeeCents, 0))}
+                          </p>
+                        )}
+                      </>
+                    )}
                     <div className="field field--wide">
                       <button
                         className="button"
+                        type="submit"
                         disabled={payment.isPending || !paymentAmount.trim()}
-                        onClick={() => payment.mutate()}
                       >
                         {payment.isPending ? 'Saving…' : 'Record payment'}
                       </button>
                     </div>
-                  </div>
+                  </form>
                 )}
                 {invoice.payments.map((item) => (
-                  <p key={item.id}>
-                    {dateLabel(item.paid_at)} · {money(item.amount_cents)} ·{' '}
-                    {item.method || 'Payment'}
-                  </p>
+                  <div key={item.id}>
+                    <p>
+                      {dateLabel(item.paid_at)} · {money(item.amount_cents)} ·{' '}
+                      {item.method || 'Payment'}
+                    </p>
+                    {item.service_fee_cents > 0 && (
+                      <p className="muted">
+                        Fee withheld {money(item.service_fee_cents)} · Net received{' '}
+                        {money(item.net_received_cents)}
+                      </p>
+                    )}
+                  </div>
                 ))}
                 {invoice.is_current && invoice.amount_paid_cents === 0 && (
                   <button

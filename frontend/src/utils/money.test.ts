@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { calculateTaxCents, decimalToCents, lineAmountCents } from './money'
+import {
+  calculatePaymentServiceFeeCents,
+  calculateTaxCents,
+  decimalToCents,
+  lineAmountCents,
+} from './money'
 
 describe('money preview calculations', () => {
   it('rounds monetary values to cents using half-up rounding', () => {
@@ -15,5 +20,11 @@ describe('money preview calculations', () => {
     expect(calculateTaxCents(101, 'rate', '8.5', '0')).toBe(9)
     expect(calculateTaxCents(0, 'manual', '0', '0.105')).toBe(11)
     expect(calculateTaxCents(10_000, 'none', '8.5', '50')).toBe(0)
+  })
+
+  it('previews fixed and percentage service fees in minor units', () => {
+    expect(calculatePaymentServiceFeeCents(60_000, 'fixed', '2.50')).toBe(250)
+    expect(calculatePaymentServiceFeeCents(60_000, 'percentage', '2.9')).toBe(1740)
+    expect(calculatePaymentServiceFeeCents(60_000, 'none', '2.9')).toBe(0)
   })
 })

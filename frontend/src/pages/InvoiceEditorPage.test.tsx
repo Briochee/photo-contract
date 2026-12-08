@@ -193,4 +193,68 @@ describe('InvoiceEditorPage', () => {
     const charges = screen.getByRole('group', { name: 'Invoice line items' })
     expect(within(charges).getAllByText('Assistant coverage')).toHaveLength(1)
   })
+
+  it('records the final payment and sends an optional percentage service fee', async () => {
+    const user = userEvent.setup()
+    const issuedInvoice: Invoice = {
+      ...invoice,
+      status: 'issued',
+      record_status: 'issued',
+      issued_at: '2026-11-01T12:00:00',
+    }
+    const paidInvoice: Invoice = {
+      ...issuedInvoice,
+      status: 'paid',
+      amount_paid_cents: issuedInvoice.total_cents,
+      balance_due_cents: 0,
+      payments: [
+        {
+          id: 1,
+          paid_at: '2026-11-01',
+          amount_cents: issuedInvoice.total_cents,
+          amount: '525.00',
+          method: 'Card',
+          reference: '',
+          notes: '',
+          service_fee_mode: 'percentage',
+          service_fee_value: '2.9',
+          service_fee_cents: 1523,
+          net_received_cents: 50977,
+        },
+      ],
+    }
+    vi.mocked(api.invoice).mockResolvedValueOnce(issuedInvoice).mockResolvedValue(paidInvoice)
+    vi.mocked(api.addPayment).mockResolvedValue(paidInvoice)
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[`/invoices/${invoice.id}`]}>
+          <Routes>
+            <Route path="/invoices/:invoiceId" element={<InvoiceEditorPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    await screen.findByRole('heading', { name: 'Record a payment' })
+    await user.type(screen.getByLabelText('Amount ($)'), '525.00')
+    await user.selectOptions(screen.getByLabelText('Service fee'), 'percentage')
+    const feeRate = screen.getByLabelText('Fee rate (%)')
+    await user.clear(feeRate)
+    await user.type(feeRate, '2.9')
+    await user.click(screen.getByRole('button', { name: 'Record payment' }))
+
+    await waitFor(() =>
+      expect(api.addPayment).toHaveBeenCalledWith(
+        invoice.id,
+        expect.objectContaining({
+          amount: '525.00',
+          service_fee_mode: 'percentage',
+          service_fee_value: '2.9',
+        }),
+      ),
+    )
+    expect(await screen.findByText(/Payment recorded/)).toBeInTheDocument()
+  })
 })

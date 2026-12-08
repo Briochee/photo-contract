@@ -132,6 +132,10 @@ export type Payment = {
   method: string
   reference: string
   notes: string
+  service_fee_mode: 'none' | 'fixed' | 'percentage'
+  service_fee_value: string
+  service_fee_cents: number
+  net_received_cents: number
 }
 
 export type Agreement = {

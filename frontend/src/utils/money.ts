@@ -31,3 +31,15 @@ export function calculateTaxCents(
   if (rateMilli === null) return 0
   return Number((BigInt(subtotalCents) * rateMilli + 50_000n) / 100_000n)
 }
+
+export function calculatePaymentServiceFeeCents(
+  amountCents: number,
+  mode: 'none' | 'fixed' | 'percentage',
+  value: string,
+): number {
+  if (mode === 'none' || amountCents <= 0) return 0
+  if (mode === 'fixed') return decimalToCents(value)
+  const rateMilli = toScaled(value, 3)
+  if (rateMilli === null || rateMilli < 0n || rateMilli > 100_000n) return 0
+  return Number((BigInt(amountCents) * rateMilli + 50_000n) / 100_000n)
+}

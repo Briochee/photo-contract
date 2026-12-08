@@ -302,6 +302,9 @@ class Payment(TimestampMixin, Base):
     method: Mapped[str] = mapped_column(String(80), default="", nullable=False)
     reference: Mapped[str] = mapped_column(String(200), default="", nullable=False)
     notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    service_fee_mode: Mapped[str] = mapped_column(String(12), default="none", nullable=False)
+    service_fee_value: Mapped[str] = mapped_column(String(32), default="0", nullable=False)
+    service_fee_cents: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
     invoice: Mapped[Invoice] = relationship(back_populates="payments")
 

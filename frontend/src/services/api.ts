@@ -133,7 +133,15 @@ export const api = {
   issueInvoice: (id: number) => request<Invoice>(`/api/invoices/${id}/issue`, json('POST')),
   addPayment: (
     id: number,
-    value: { paid_at: string; amount: string; method: string; reference: string; notes: string },
+    value: {
+      paid_at: string
+      amount: string
+      method: string
+      reference: string
+      notes: string
+      service_fee_mode: 'none' | 'fixed' | 'percentage'
+      service_fee_value: string
+    },
   ) => request<Invoice>(`/api/invoices/${id}/payments`, json('POST', value)),
   reviseInvoice: (id: number) => request<Invoice>(`/api/invoices/${id}/revisions`, json('POST')),
   agreements: () => request<Agreement[]>('/api/agreements'),

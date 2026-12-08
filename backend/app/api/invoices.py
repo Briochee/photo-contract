@@ -20,7 +20,11 @@ from backend.app.services.domain import (
     select_invoice_lines,
     snapshot,
 )
-from backend.app.services.pricing import due_date, money_to_cents
+from backend.app.services.pricing import (
+    calculate_payment_service_fee_cents,
+    due_date,
+    money_to_cents,
+)
 from backend.app.services.references import allocate_reference
 
 router = APIRouter(prefix="/api/invoices", tags=["invoices"])
@@ -213,6 +217,16 @@ def add_payment(invoice_id: int, payload: PaymentInput, session: Session = Depen
     paid = sum(payment.amount_cents for payment in invoice.payments)
     if paid + cents > invoice.total_cents:
         raise HTTPException(422, "Payment would exceed the invoice balance")
+    service_fee_mode = payload.service_fee_mode
+    service_fee_value = payload.service_fee_value.strip() or "0"
+    if service_fee_mode != "none" and paid + cents != invoice.total_cents:
+        raise HTTPException(422, "A service fee can be recorded only with the final payment")
+    try:
+        service_fee_cents = calculate_payment_service_fee_cents(
+            cents, service_fee_mode, service_fee_value
+        )
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(422, str(exc)) from exc
     payment = Payment(
         invoice_id=invoice.id,
         paid_at=payload.paid_at,
@@ -220,6 +234,9 @@ def add_payment(invoice_id: int, payload: PaymentInput, session: Session = Depen
         method=payload.method,
         reference=payload.reference,
         notes=payload.notes,
+        service_fee_mode=service_fee_mode,
+        service_fee_value=service_fee_value if service_fee_mode != "none" else "0",
+        service_fee_cents=service_fee_cents,
     )
     invoice.payments.append(payment)
     session.commit()

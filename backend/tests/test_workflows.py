@@ -394,3 +394,89 @@ def test_proposed_expense_is_not_invoice_eligible(client) -> None:
         },
     )
     assert response.status_code == 422
+
+
+def test_payment_endpoint_records_final_payment_fee_separately(client) -> None:
+    """Payment records reduce the balance while processor fees remain separate deductions."""
+    _profile(client)
+    client_id = client.post("/api/clients", json={"legal_name": "Example Client"}).json()["id"]
+    booking_response = client.post("/api/bookings", json=_booking_payload(client_id))
+    assert booking_response.status_code == 201, booking_response.text
+    booking = booking_response.json()
+    line = booking["line_items"][0]
+    invoice_date = date(2026, 12, 8)
+    invoice_response = client.post(
+        "/api/invoices",
+        json={
+            "booking_id": booking["id"],
+            "invoice_date": invoice_date.isoformat(),
+            "due_date": (invoice_date + timedelta(days=15)).isoformat(),
+            "tax_mode": "none",
+            "tax_rate": "0",
+            "manual_tax": "0",
+            "notes": "",
+            "line_items": [
+                {
+                    "source_booking_line_item_id": line["id"],
+                    "source_expense_id": None,
+                    "description": line["description"],
+                    "quantity": line["quantity"],
+                    "unit": line["unit"],
+                    "unit_rate": line["unit_rate"],
+                }
+            ],
+        },
+    )
+    assert invoice_response.status_code == 201, invoice_response.text
+    invoice_id = invoice_response.json()["id"]
+    issued = client.post(f"/api/invoices/{invoice_id}/issue")
+    assert issued.status_code == 200, issued.text
+
+    partial_fee = client.post(
+        f"/api/invoices/{invoice_id}/payments",
+        json={
+            "paid_at": "2026-12-08",
+            "amount": "200.00",
+            "method": "Card",
+            "reference": "P-1",
+            "notes": "",
+            "service_fee_mode": "percentage",
+            "service_fee_value": "2.9",
+        },
+    )
+    assert partial_fee.status_code == 422
+    assert client.get(f"/api/invoices/{invoice_id}").json()["amount_paid_cents"] == 0
+
+    partial = client.post(
+        f"/api/invoices/{invoice_id}/payments",
+        json={
+            "paid_at": "2026-12-08",
+            "amount": "200.00",
+            "method": "Card",
+            "reference": "P-1",
+            "notes": "",
+        },
+    )
+    assert partial.status_code == 201, partial.text
+    assert partial.json()["balance_due_cents"] == 60_000
+
+    final = client.post(
+        f"/api/invoices/{invoice_id}/payments",
+        json={
+            "paid_at": "2026-12-08",
+            "amount": "600.00",
+            "method": "Card",
+            "reference": "P-2",
+            "notes": "",
+            "service_fee_mode": "percentage",
+            "service_fee_value": "2.9",
+        },
+    )
+    assert final.status_code == 201, final.text
+    invoice = final.json()
+    assert invoice["status"] == "paid"
+    assert invoice["amount_paid_cents"] == 80_000
+    assert invoice["balance_due_cents"] == 0
+    final_payment = invoice["payments"][-1]
+    assert final_payment["service_fee_cents"] == 1740
+    assert final_payment["net_received_cents"] == 58_260

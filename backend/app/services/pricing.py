@@ -108,6 +108,32 @@ def money_to_cents(value: str | Decimal | int, label: str = "amount") -> int:
     return int(amount.quantize(CENT, rounding=ROUND_HALF_UP) * 100)
 
 
+def calculate_payment_service_fee_cents(
+    amount_cents: int,
+    mode: str,
+    value: str,
+) -> int:
+    """Calculate a payment processor fee without changing the invoice payment amount."""
+    if isinstance(amount_cents, bool) or not isinstance(amount_cents, int) or amount_cents <= 0:
+        raise ValueError("Payment amount must be a positive integer number of cents")
+    if mode == "none":
+        return 0
+    if mode == "fixed":
+        fee_cents = money_to_cents(value, "service fee")
+    elif mode == "percentage":
+        rate = _parse_decimal(value, "service fee percentage")
+        if rate < 0 or rate > 100:
+            raise ValueError("Service fee percentage must be between 0 and 100")
+        fee_cents = int(
+            (Decimal(amount_cents) * rate / 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+        )
+    else:
+        raise ValueError("Service fee mode must be none, fixed, or percentage")
+    if fee_cents > amount_cents:
+        raise ValueError("Service fee cannot exceed the payment amount")
+    return fee_cents
+
+
 def _parse_decimal(value: str | Decimal | int, label: str) -> Decimal:
     if isinstance(value, bool) or isinstance(value, float):
         raise TypeError(f"{label.capitalize()} must be provided as a decimal string or Decimal")

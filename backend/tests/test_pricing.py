@@ -1,7 +1,12 @@
 from decimal import Decimal
 
 import pytest
-from backend.app.services.pricing import calculate_line_item, calculate_totals, due_date
+from backend.app.services.pricing import (
+    calculate_line_item,
+    calculate_payment_service_fee_cents,
+    calculate_totals,
+    due_date,
+)
 
 
 def test_line_item_supports_fractional_quantity_without_float_math() -> None:
@@ -48,6 +53,28 @@ def test_line_item_rejects_binary_float_values() -> None:
 
 def test_due_date_uses_calendar_days() -> None:
     assert due_date("2026-10-28", 15) == "2026-11-12"
+
+
+def test_payment_service_fee_supports_fixed_and_percentage_amounts() -> None:
+    assert calculate_payment_service_fee_cents(60_000, "fixed", "2.50") == 250
+    assert calculate_payment_service_fee_cents(60_000, "percentage", "2.9") == 1740
+    assert calculate_payment_service_fee_cents(60_000, "none", "0") == 0
+
+
+@pytest.mark.parametrize(
+    ("amount_cents", "mode", "value"),
+    [
+        (60_000, "percentage", "100.1"),
+        (60_000, "fixed", "600.01"),
+        (60_000, "unknown", "1"),
+        (0, "fixed", "1"),
+    ],
+)
+def test_payment_service_fee_rejects_invalid_values(
+    amount_cents: int, mode: str, value: str
+) -> None:
+    with pytest.raises(ValueError):
+        calculate_payment_service_fee_cents(amount_cents, mode, value)
 
 
 def test_unapproved_expenses_cannot_be_added_to_totals() -> None:

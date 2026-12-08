@@ -172,6 +172,10 @@ def invoice_values(invoice: Invoice) -> dict[str, Any]:
                 "method": row.method,
                 "reference": row.reference,
                 "notes": row.notes,
+                "service_fee_mode": row.service_fee_mode,
+                "service_fee_value": row.service_fee_value,
+                "service_fee_cents": row.service_fee_cents,
+                "net_received_cents": row.amount_cents - row.service_fee_cents,
             }
             for row in invoice.payments
         ],

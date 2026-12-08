@@ -176,6 +176,8 @@ class PaymentInput(APIModel):
     method: str = Field(default="", max_length=80)
     reference: str = Field(default="", max_length=200)
     notes: str = Field(default="", max_length=2000)
+    service_fee_mode: Literal["none", "fixed", "percentage"] = "none"
+    service_fee_value: str = Field(default="0", max_length=32)
 
 
 class ProfileInput(APIModel):
