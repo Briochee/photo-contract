@@ -140,4 +140,87 @@ describe('DocumentsPage', () => {
     expect(signedRow).toHaveTextContent('Signed copy of AGR-2026-005_Master-Agreement_v1.pdf')
     expect(originalRow?.nextElementSibling).toBe(signedRow)
   })
+
+  it('nests related uploads under their document and groups standalone reference files', async () => {
+    vi.mocked(api.documents).mockResolvedValue([
+      {
+        id: 22,
+        document_type: 'uploaded_file',
+        name: 'Signed booking confirmation.pdf',
+        client_id: 4,
+        client_name: 'Example Client',
+        booking_id: 2,
+        booking_reference: 'BK-2026-002',
+        invoice_id: null,
+        invoice_reference: null,
+        reference: 'FILE-22',
+        version: 1,
+        status: 'final',
+        created_at: '2026-11-05T13:00:00',
+        content_hash: 'uploaded-hash',
+        template_version: 'user-upload-v1',
+        related_entity_type: 'booking',
+        related_entity_id: 2,
+        related_reference: 'BK-2026-002',
+      },
+      {
+        id: 23,
+        document_type: 'uploaded_file',
+        name: 'Photographer W9.pdf',
+        client_id: null,
+        client_name: null,
+        booking_id: null,
+        booking_reference: null,
+        invoice_id: null,
+        invoice_reference: null,
+        reference: 'FILE-23',
+        version: 1,
+        status: 'final',
+        created_at: '2026-11-04T13:00:00',
+        content_hash: 'reference-hash',
+        template_version: 'user-upload-v1',
+        related_entity_type: null,
+        related_entity_id: null,
+        related_reference: null,
+      },
+      {
+        id: 2,
+        document_type: 'booking_confirmation',
+        name: 'BK-2026-002_Booking-Confirmation_v1.pdf',
+        client_id: 4,
+        client_name: 'Example Client',
+        booking_id: 2,
+        booking_reference: 'BK-2026-002',
+        invoice_id: null,
+        invoice_reference: null,
+        reference: 'BK-2026-002',
+        version: 1,
+        status: 'pending',
+        created_at: '2026-10-29T12:00:00',
+        content_hash: 'booking-hash',
+        template_version: '1.0.0',
+      },
+    ])
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <DocumentsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    const parentRow = (await screen.findByText('BK-2026-002_Booking-Confirmation_v1.pdf')).closest(
+      'tr',
+    )
+    const attachedRow = screen.getByText('Signed booking confirmation.pdf').closest('tr')
+    const groupRow = screen.getByRole('columnheader', { name: 'Reference uploads' }).closest('tr')
+    const standaloneRow = screen.getByText('Photographer W9.pdf').closest('tr')
+
+    expect(attachedRow).toHaveClass('document-row--signed-copy')
+    expect(attachedRow).toHaveTextContent('↳')
+    expect(parentRow?.nextElementSibling).toBe(attachedRow)
+    expect(groupRow?.nextElementSibling).toBe(standaloneRow)
+    expect(standaloneRow).toHaveTextContent('↳')
+  })
 })

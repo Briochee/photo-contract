@@ -13,12 +13,29 @@ import { api } from '../services/api'
 import type { GeneratedDocument } from '../types'
 import { dateLabel } from '../utils/format'
 
-type DocumentLibraryRow = {
+type DocumentRow = {
+  kind: 'document'
   document: GeneratedDocument
   isSignedCopy: boolean
+  isRelatedUpload: boolean
+  contextOnly: boolean
   finalizedBySignedCopy: boolean
   parentName: string | null
 }
+
+type DocumentGroupRow = {
+  kind: 'group'
+  id: string
+  label: string
+  parentType: string | null
+}
+type DocumentLibraryRow = DocumentRow | DocumentGroupRow
+
+const relatedDocumentTypes = {
+  agreement: 'agreement',
+  booking: 'booking_confirmation',
+  invoice: 'invoice',
+} as const
 
 function relatedDocumentPath(document: GeneratedDocument): string | null {
   const id = document.related_entity_id
@@ -29,13 +46,18 @@ function relatedDocumentPath(document: GeneratedDocument): string | null {
   return `/${document.related_entity_type === 'booking' ? 'bookings' : 'invoices'}/${id}`
 }
 
-function documentLibraryRows(documents: GeneratedDocument[]): DocumentLibraryRow[] {
+function documentLibraryRows(documents: GeneratedDocument[], kind: string): DocumentLibraryRow[] {
   const ordered = [...documents].sort((left, right) => {
     const dateDifference = Date.parse(right.created_at) - Date.parse(left.created_at)
     return dateDifference || right.version - left.version
   })
-  const children = new Map<number, GeneratedDocument[]>()
+  const signedCopies = new Map<number, GeneratedDocument[]>()
+  const attachedFiles = new Map<number, GeneratedDocument[]>()
   const childIds = new Set<number>()
+  const unattachedFiles = new Map<
+    string,
+    { label: string; parentType: string | null; files: GeneratedDocument[] }
+  >()
 
   for (const signedCopy of ordered) {
     if (
@@ -57,31 +79,112 @@ function documentLibraryRows(documents: GeneratedDocument[]): DocumentLibraryRow
         null,
       )
     if (!parent) continue
-    children.set(parent.id, [...(children.get(parent.id) ?? []), signedCopy])
+    signedCopies.set(parent.id, [...(signedCopies.get(parent.id) ?? []), signedCopy])
     childIds.add(signedCopy.id)
   }
 
-  return ordered
-    .filter((document) => !childIds.has(document.id))
-    .flatMap((document) => {
-      const signedCopies = (children.get(document.id) ?? []).sort(
-        (left, right) => left.version - right.version,
-      )
-      return [
-        {
-          document,
-          isSignedCopy: false,
-          finalizedBySignedCopy: signedCopies.length > 0,
-          parentName: null,
-        },
-        ...signedCopies.map((signedCopy) => ({
+  for (const file of ordered.filter((document) => document.document_type === 'uploaded_file')) {
+    const relatedType = file.related_entity_type
+    const reference = file.related_reference
+    const parentType = relatedType ? relatedDocumentTypes[relatedType] : undefined
+    const parent =
+      parentType && reference
+        ? ordered
+            .filter(
+              (candidate) =>
+                candidate.document_type === parentType &&
+                candidate.reference === reference &&
+                candidate.template_version !== 'signed-pdf-upload',
+            )
+            .reduce<GeneratedDocument | null>(
+              (latest, candidate) =>
+                !latest || candidate.version > latest.version ? candidate : latest,
+              null,
+            )
+        : null
+    if (parent) {
+      attachedFiles.set(parent.id, [...(attachedFiles.get(parent.id) ?? []), file])
+      childIds.add(file.id)
+      continue
+    }
+
+    const groupId = reference
+      ? `related:${relatedType ?? 'unknown'}:${file.related_entity_id ?? reference}`
+      : 'reference-uploads'
+    const groupLabel = reference ? `Related uploads · ${reference}` : 'Reference uploads'
+    const group = unattachedFiles.get(groupId) ?? {
+      label: groupLabel,
+      parentType: parentType ?? null,
+      files: [],
+    }
+    group.files.push(file)
+    unattachedFiles.set(groupId, group)
+    childIds.add(file.id)
+  }
+
+  const rows: DocumentLibraryRow[] = []
+  for (const document of ordered) {
+    if (document.document_type === 'uploaded_file' || childIds.has(document.id)) continue
+    const relatedUploads = attachedFiles.get(document.id) ?? []
+    if (kind !== 'all' && kind !== 'uploaded_file' && document.document_type !== kind) continue
+    if (kind === 'uploaded_file' && relatedUploads.length === 0) continue
+
+    const copies = (signedCopies.get(document.id) ?? []).sort(
+      (left, right) => left.version - right.version,
+    )
+    rows.push({
+      kind: 'document',
+      document,
+      isSignedCopy: false,
+      isRelatedUpload: false,
+      contextOnly: kind === 'uploaded_file',
+      finalizedBySignedCopy: copies.length > 0,
+      parentName: null,
+    })
+    if (kind !== 'uploaded_file') {
+      rows.push(
+        ...copies.map((signedCopy) => ({
+          kind: 'document' as const,
           document: signedCopy,
           isSignedCopy: true,
+          isRelatedUpload: false,
+          contextOnly: false,
           finalizedBySignedCopy: false,
           parentName: document.name,
         })),
-      ]
-    })
+      )
+    }
+    rows.push(
+      ...relatedUploads.map((file) => ({
+        kind: 'document' as const,
+        document: file,
+        isSignedCopy: false,
+        isRelatedUpload: true,
+        contextOnly: false,
+        finalizedBySignedCopy: false,
+        parentName: document.name,
+      })),
+    )
+  }
+
+  for (const [id, group] of unattachedFiles) {
+    const files =
+      kind === 'all' || kind === 'uploaded_file' || kind === group.parentType ? group.files : []
+    if (!files.length) continue
+    rows.push({ kind: 'group', id, label: group.label, parentType: group.parentType })
+    rows.push(
+      ...files.map((file) => ({
+        kind: 'document' as const,
+        document: file,
+        isSignedCopy: false,
+        isRelatedUpload: true,
+        contextOnly: false,
+        finalizedBySignedCopy: false,
+        parentName: group.label,
+      })),
+    )
+  }
+  return rows
 }
 
 export function DocumentsPage() {
@@ -112,9 +215,7 @@ export function DocumentsPage() {
       ])
     },
   })
-  const rows =
-    documents.data?.filter((document) => kind === 'all' || document.document_type === kind) ?? []
-  const libraryRows = documentLibraryRows(rows)
+  const libraryRows = documentLibraryRows(documents.data ?? [], kind)
   return (
     <>
       <PageHeader
@@ -164,9 +265,9 @@ export function DocumentsPage() {
         <ErrorMessage error={documents.error || removeDocument.error} />
         <p className="muted">
           Draft PDFs are working copies. Agreement PDFs awaiting signatures show as pending. Final
-          PDFs are accepted or issued versions. Deleting a PDF here does not change its source
-          record. A finalized original with an uploaded signed copy shows that copy nested beneath
-          it.
+          PDFs are accepted or issued versions. Uploaded files linked to a record nest beneath its
+          PDF with an elbow arrow; standalone files appear under Reference uploads. Deleting a file
+          here does not change its source record.
         </p>
         <div className="filter-row filter-row--single">
           <div className="field">
@@ -186,7 +287,7 @@ export function DocumentsPage() {
         </div>
         {documents.isLoading ? (
           <Loading />
-        ) : rows.length ? (
+        ) : libraryRows.length ? (
           <div className="table-wrap">
             <table>
               <thead>
@@ -202,16 +303,29 @@ export function DocumentsPage() {
               </thead>
               <tbody>
                 {libraryRows.map((row) => {
+                  if (row.kind === 'group') {
+                    return (
+                      <tr key={row.id} className="document-group-row">
+                        <th colSpan={7}>{row.label}</th>
+                      </tr>
+                    )
+                  }
                   const { document } = row
                   const relatedPath = relatedDocumentPath(document)
                   return (
                     <tr
                       key={document.id}
-                      className={row.isSignedCopy ? 'document-row--signed-copy' : undefined}
+                      className={
+                        row.isSignedCopy || row.isRelatedUpload
+                          ? 'document-row--signed-copy'
+                          : row.contextOnly
+                            ? 'document-row--context'
+                            : undefined
+                      }
                     >
                       <td>
                         <div className="document-name-cell">
-                          {row.isSignedCopy && (
+                          {(row.isSignedCopy || row.isRelatedUpload) && (
                             <span className="document-child-arrow" aria-hidden="true">
                               ↳
                             </span>
@@ -221,7 +335,9 @@ export function DocumentsPage() {
                             <small className="table-subline">
                               {row.isSignedCopy
                                 ? `Signed copy of ${row.parentName}`
-                                : document.document_type.replaceAll('_', ' ')}
+                                : row.isRelatedUpload
+                                  ? `Related file · ${row.parentName}`
+                                  : document.document_type.replaceAll('_', ' ')}
                             </small>
                           </div>
                         </div>
