@@ -14,6 +14,14 @@ const emptyOptionalProfile = {
   default_overtime_rate: '',
   default_delivery_method: '',
   default_delivery_deadline: '',
+  tax_worker_type: '',
+  tax_state: '',
+  tax_filing_status: '',
+  tax_other_annual_income: '',
+  tax_other_social_security_wages: '',
+  tax_other_federal_withheld: '',
+  tax_other_state_withheld: '',
+  tax_other_fica_withheld: '',
 }
 
 describe('photographer profile form', () => {
@@ -26,6 +34,10 @@ describe('photographer profile form', () => {
     expect(profile.default_overtime_rate).toBeNull()
     expect(profile.default_delivery_method).toBeNull()
     expect(profile.default_delivery_deadline).toBeNull()
+    expect(profile.tax_worker_type).toBeNull()
+    expect(profile.tax_state).toBeNull()
+    expect(profile.tax_filing_status).toBeNull()
+    expect(profile.tax_other_annual_income).toBeNull()
   })
 
   it('keeps configured default values', () => {

@@ -7,8 +7,9 @@ const links = [
   { to: '/clients', label: 'Clients', mark: '02' },
   { to: '/bookings', label: 'Bookings', mark: '03' },
   { to: '/invoices', label: 'Invoices', mark: '04' },
-  { to: '/documents', label: 'Documents', mark: '05' },
-  { to: '/settings', label: 'Settings', mark: '06' },
+  { to: '/earnings', label: 'Earnings', mark: '05' },
+  { to: '/documents', label: 'Documents', mark: '06' },
+  { to: '/settings', label: 'Settings', mark: '07' },
 ]
 
 export function AppLayout() {

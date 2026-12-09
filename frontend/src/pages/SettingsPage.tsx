@@ -20,12 +20,21 @@ function profileFormValues(profile: Profile): FormInput {
     default_overtime_rate: profile.default_overtime_rate ?? '',
     default_delivery_method: profile.default_delivery_method ?? '',
     default_delivery_deadline: profile.default_delivery_deadline ?? '',
+    tax_worker_type: profile.tax_worker_type ?? '',
+    tax_state: profile.tax_state ?? '',
+    tax_filing_status: profile.tax_filing_status ?? '',
+    tax_other_annual_income: profile.tax_other_annual_income ?? '',
+    tax_other_social_security_wages: profile.tax_other_social_security_wages ?? '',
+    tax_other_federal_withheld: profile.tax_other_federal_withheld ?? '',
+    tax_other_state_withheld: profile.tax_other_state_withheld ?? '',
+    tax_other_fica_withheld: profile.tax_other_fica_withheld ?? '',
   }
 }
 
 export function SettingsPage() {
   const queryClient = useQueryClient()
   const settings = useQuery({ queryKey: ['settings'], queryFn: api.settings })
+  const taxStates = useQuery({ queryKey: ['tax-states'], queryFn: api.taxStates })
   const agreementTemplate = useQuery({
     queryKey: ['agreement-template'],
     queryFn: () => api.agreementTemplate(),
@@ -103,6 +112,7 @@ export function SettingsPage() {
           error={
             settings.error ||
             agreementTemplate.error ||
+            taxStates.error ||
             update.error ||
             saveAgreementTemplate.error ||
             resetAgreementTemplate.error ||
@@ -202,6 +212,140 @@ export function SettingsPage() {
                 id="default_delivery_deadline"
                 {...form.register('default_delivery_deadline')}
               />
+            </div>
+            <div className="field field--wide">
+              <hr className="divider" />
+              <div className="section-heading">
+                <h3>Tax estimate profile</h3>
+                <span className="eyebrow">Saved locally</span>
+              </div>
+              <p className="muted">
+                These assumptions are used for payment estimates. Tax results are estimates for
+                federal and state income/payroll taxes; city and local taxes are not included.
+              </p>
+            </div>
+            <div className="field">
+              <label htmlFor="tax_worker_type">Tax classification</label>
+              <select id="tax_worker_type" {...form.register('tax_worker_type')}>
+                <option value="">Choose W-9 or W-2</option>
+                <option value="w9">Independent contractor (W-9)</option>
+                <option value="w2">Employee (W-2)</option>
+              </select>
+              <span className="field-hint">
+                This is the default classification for new invoice payments.
+              </span>
+              {form.formState.errors.tax_worker_type && (
+                <FieldError>{form.formState.errors.tax_worker_type.message}</FieldError>
+              )}
+            </div>
+            <div className="field">
+              <label htmlFor="tax_state">State of residence</label>
+              <select id="tax_state" {...form.register('tax_state')}>
+                <option value="">Choose a state</option>
+                {(taxStates.data ?? []).map((state) => (
+                  <option key={state.code} value={state.code}>
+                    {state.name}
+                    {state.wage_income_tax ? '' : ' · no wage income tax'}
+                  </option>
+                ))}
+              </select>
+              {form.formState.errors.tax_state && (
+                <FieldError>{form.formState.errors.tax_state.message}</FieldError>
+              )}
+            </div>
+            <div className="field">
+              <label htmlFor="tax_filing_status">Federal filing status</label>
+              <select id="tax_filing_status" {...form.register('tax_filing_status')}>
+                <option value="">Choose a filing status</option>
+                <option value="single">Single</option>
+                <option value="married_joint">Married filing jointly</option>
+                <option value="married_separate">Married filing separately</option>
+                <option value="head_of_household">Head of household</option>
+                <option value="qualifying_surviving_spouse">Qualifying surviving spouse</option>
+              </select>
+              {form.formState.errors.tax_filing_status && (
+                <FieldError>{form.formState.errors.tax_filing_status.message}</FieldError>
+              )}
+            </div>
+            <div className="field">
+              <label htmlFor="tax_other_annual_income">
+                Other annual taxable income outside this app ($)
+              </label>
+              <input
+                id="tax_other_annual_income"
+                type="number"
+                min="0"
+                step="0.01"
+                {...form.register('tax_other_annual_income')}
+              />
+              {form.formState.errors.tax_other_annual_income && (
+                <FieldError>{form.formState.errors.tax_other_annual_income.message}</FieldError>
+              )}
+            </div>
+            <div className="field">
+              <label htmlFor="tax_other_social_security_wages">
+                Other Social Security wages ($)
+              </label>
+              <input
+                id="tax_other_social_security_wages"
+                type="number"
+                min="0"
+                step="0.01"
+                {...form.register('tax_other_social_security_wages')}
+              />
+              {form.formState.errors.tax_other_social_security_wages && (
+                <FieldError>
+                  {form.formState.errors.tax_other_social_security_wages.message}
+                </FieldError>
+              )}
+            </div>
+            <div className="field">
+              <label htmlFor="tax_other_federal_withheld">
+                Federal tax paid or withheld outside this app ($)
+              </label>
+              <input
+                id="tax_other_federal_withheld"
+                type="number"
+                min="0"
+                step="0.01"
+                {...form.register('tax_other_federal_withheld')}
+              />
+              {form.formState.errors.tax_other_federal_withheld && (
+                <FieldError>{form.formState.errors.tax_other_federal_withheld.message}</FieldError>
+              )}
+            </div>
+            <div className="field">
+              <label htmlFor="tax_other_state_withheld">
+                State tax paid or withheld outside this app ($)
+              </label>
+              <input
+                id="tax_other_state_withheld"
+                type="number"
+                min="0"
+                step="0.01"
+                {...form.register('tax_other_state_withheld')}
+              />
+              {form.formState.errors.tax_other_state_withheld && (
+                <FieldError>{form.formState.errors.tax_other_state_withheld.message}</FieldError>
+              )}
+            </div>
+            <div className="field">
+              <label htmlFor="tax_other_fica_withheld">
+                Social Security and Medicare paid outside this app ($)
+              </label>
+              <input
+                id="tax_other_fica_withheld"
+                type="number"
+                min="0"
+                step="0.01"
+                {...form.register('tax_other_fica_withheld')}
+              />
+              <span className="field-hint">
+                Include W-2 payroll taxes withheld or estimated self-employment tax payments.
+              </span>
+              {form.formState.errors.tax_other_fica_withheld && (
+                <FieldError>{form.formState.errors.tax_other_fica_withheld.message}</FieldError>
+              )}
             </div>
             <div className="field field--wide">
               <button

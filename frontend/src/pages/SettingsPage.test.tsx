@@ -6,7 +6,9 @@ import { api } from '../services/api'
 import type { Settings } from '../types'
 import { SettingsPage } from './SettingsPage'
 
-vi.mock('../services/api', () => ({ api: { settings: vi.fn(), updateSettings: vi.fn() } }))
+vi.mock('../services/api', () => ({
+  api: { settings: vi.fn(), updateSettings: vi.fn(), taxStates: vi.fn() },
+}))
 
 const settings: Settings = {
   profile: {
@@ -22,6 +24,14 @@ const settings: Settings = {
     default_overtime_rate: null,
     default_delivery_method: null,
     default_delivery_deadline: null,
+    tax_worker_type: null,
+    tax_state: null,
+    tax_filing_status: null,
+    tax_other_annual_income: null,
+    tax_other_social_security_wages: null,
+    tax_other_federal_withheld: null,
+    tax_other_state_withheld: null,
+    tax_other_fica_withheld: null,
   },
   output_directory: '/tmp/photo-contract/documents',
   preferences: { pdf_page_size: 'Letter' },
@@ -30,6 +40,9 @@ const settings: Settings = {
 describe('SettingsPage', () => {
   beforeEach(() => {
     vi.mocked(api.settings).mockResolvedValue(settings)
+    vi.mocked(api.taxStates).mockResolvedValue([
+      { code: 'NY', name: 'New York', wage_income_tax: true },
+    ])
     vi.mocked(api.updateSettings).mockResolvedValue(settings)
   })
 
@@ -62,6 +75,14 @@ describe('SettingsPage', () => {
           default_overtime_rate: null,
           default_delivery_method: null,
           default_delivery_deadline: null,
+          tax_worker_type: null,
+          tax_state: null,
+          tax_filing_status: null,
+          tax_other_annual_income: null,
+          tax_other_social_security_wages: null,
+          tax_other_federal_withheld: null,
+          tax_other_state_withheld: null,
+          tax_other_fica_withheld: null,
         }),
       ),
     )

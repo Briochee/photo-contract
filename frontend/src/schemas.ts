@@ -25,6 +25,9 @@ const optionalText = (maxLength: number) =>
     .max(maxLength)
     .transform((value) => value || null)
 
+const optionalEnum = <T extends string>(values: readonly [T, ...T[]]) =>
+  z.preprocess((value) => (value == null || value === '' ? null : value), z.enum(values).nullable())
+
 const nullableSourceId = z.preprocess(
   (value) => (value == null || value === '' ? null : Number(value)),
   z.number().int().positive().nullable(),
@@ -112,4 +115,66 @@ export const profileSchema = z.object({
   default_overtime_rate: optionalDecimalString('Overtime rate'),
   default_delivery_method: optionalText(80),
   default_delivery_deadline: optionalText(120),
+  tax_worker_type: optionalEnum(['w9', 'w2']),
+  tax_state: optionalText(2).refine(
+    (value) => value === null || /^[A-Z]{2}$/.test(value),
+    'Choose a state from the list',
+  ),
+  tax_filing_status: optionalEnum([
+    'single',
+    'married_joint',
+    'married_separate',
+    'head_of_household',
+    'qualifying_surviving_spouse',
+  ]),
+  tax_other_annual_income: optionalDecimalString('Other annual income'),
+  tax_other_social_security_wages: optionalDecimalString('Other Social Security wages'),
+  tax_other_federal_withheld: optionalDecimalString('Other federal taxes paid'),
+  tax_other_state_withheld: optionalDecimalString('Other state taxes paid'),
+  tax_other_fica_withheld: optionalDecimalString('Other Social Security and Medicare paid'),
 })
+
+const optionalMoneyInput = (label: string) =>
+  z
+    .string()
+    .trim()
+    .max(32)
+    .refine(
+      (value) => !value || /^\d+(?:\.\d{1,2})?$/.test(value),
+      `${label} must be a nonnegative amount with up to two decimal places`,
+    )
+
+export const paymentCalculatorSchema = z.object({
+  amount: optionalMoneyInput('Payment amount').refine(
+    (value) => Number(value) > 0,
+    'Enter a payment amount greater than zero',
+  ),
+  sales_tax_amount: optionalMoneyInput('Sales tax').default('0'),
+  service_fee_mode: z.enum(['none', 'fixed', 'percentage']),
+  service_fee_value: optionalMoneyInput('Service fee').default('0'),
+})
+
+export const earningRecordSchema = z
+  .object({
+    earned_at: z.string().date('Enter an earning date'),
+    description: z.string().trim().min(1, 'Description is required').max(200),
+    tax_worker_type: z.enum(['w9', 'w2']),
+    gross_amount: optionalMoneyInput('Gross earnings').refine(
+      (value) => Number(value) > 0,
+      'Enter earnings greater than zero',
+    ),
+    business_expenses: optionalMoneyInput('Business expenses').default('0'),
+    federal_withheld: optionalMoneyInput('Federal tax paid').default('0'),
+    state_withheld: optionalMoneyInput('State tax paid').default('0'),
+    fica_withheld: optionalMoneyInput('Social Security and Medicare paid').default('0'),
+    notes: z.string().max(2000).default(''),
+  })
+  .superRefine((value, context) => {
+    if (value.tax_worker_type === 'w2' && Number(value.business_expenses || 0) > 0) {
+      context.addIssue({
+        code: 'custom',
+        path: ['business_expenses'],
+        message: 'Employee (W-2) earnings cannot include business expenses here',
+      })
+    }
+  })

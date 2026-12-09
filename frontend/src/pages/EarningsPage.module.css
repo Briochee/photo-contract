@@ -1,0 +1,320 @@
+.sectionTitle {
+  margin: 0;
+}
+
+.rangeBar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.25rem;
+  margin-bottom: 1.15rem;
+}
+
+.periodLabel {
+  margin: 0.35rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.periodButton {
+  min-height: 38px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.periodButton:hover {
+  background: var(--paper-deep);
+}
+
+.periodButtonActive {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface-raised);
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 1rem;
+}
+
+.totals > div {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.85rem 1rem 0.85rem 0;
+}
+
+.totals > div + div {
+  border-left: 1px solid var(--line);
+  padding-left: 1rem;
+}
+
+.totals strong {
+  font-size: 1.3rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chartFigure {
+  margin: 0;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  margin: 0.2rem 0 0.4rem 3.8rem;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.legend i {
+  display: inline-block;
+  width: 1.3rem;
+  height: 3px;
+}
+
+.legendGross {
+  background: var(--accent);
+}
+
+.legendNet {
+  background: var(--accent-blue);
+}
+
+.chartScroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  min-width: 600px;
+  overflow: visible;
+}
+
+.gridLine {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.axisLabel {
+  fill: var(--ink-soft);
+  font-family: var(--font);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.grossLine,
+.netLine {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.grossLine {
+  stroke: var(--accent);
+}
+
+.netLine {
+  stroke: var(--accent-blue);
+}
+
+.grossPoint {
+  fill: var(--surface-raised);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.netPoint {
+  fill: var(--surface-raised);
+  stroke: var(--accent-blue);
+  stroke-width: 2;
+}
+
+.chartFigure figcaption {
+  margin-top: 0.55rem;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+}
+
+.taxGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.taxValue {
+  display: grid;
+  align-content: start;
+  gap: 0.3rem;
+  min-width: 0;
+  border-top: 1px solid var(--line-strong);
+  padding-top: 0.65rem;
+}
+
+.taxValue span {
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+}
+
+.taxValue strong {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.taxValueStrong strong {
+  color: var(--accent);
+}
+
+.taxNote {
+  max-width: 78ch;
+  margin: 1rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+}
+
+.calculatorForm {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(12rem, 0.75fr);
+  align-items: end;
+  gap: 1rem;
+}
+
+.calculatorAction {
+  align-self: end;
+  padding-bottom: 0.05rem;
+}
+
+.calculation {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem 1.5rem;
+  border-top: 1px solid var(--line-strong);
+  margin-top: 1.2rem;
+  padding-top: 0.9rem;
+}
+
+.calculation > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: var(--ink-soft);
+}
+
+.calculation strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.calculationTotal {
+  border-top: 1px solid var(--line);
+  padding-top: 0.65rem;
+  font-weight: 700;
+}
+
+.calculationTotal strong {
+  color: var(--accent);
+}
+
+.recordForm {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+.recordWide {
+  grid-column: 1 / -1;
+}
+
+.recordAction {
+  grid-column: 1 / -1;
+}
+
+.emptyState {
+  margin: 0;
+  border-top: 1px solid var(--line);
+  padding: 1rem 0 0;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 980px) {
+  .taxGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .calculatorForm {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .recordForm {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .rangeBar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .periods {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .periodButton {
+    padding-right: 0.35rem;
+    padding-left: 0.35rem;
+  }
+
+  .totals {
+    grid-template-columns: 1fr;
+  }
+
+  .totals > div,
+  .totals > div + div {
+    border-left: 0;
+    padding: 0.65rem 0;
+  }
+
+  .totals > div + div {
+    border-top: 1px solid var(--line);
+  }
+
+  .taxGrid,
+  .calculatorForm,
+  .recordForm,
+  .calculation {
+    grid-template-columns: 1fr;
+  }
+
+  .recordWide,
+  .recordAction {
+    grid-column: 1;
+  }
+
+  .legend {
+    margin-left: 0;
+  }
+}

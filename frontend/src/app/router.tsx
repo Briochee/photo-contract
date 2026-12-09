@@ -21,6 +21,9 @@ const BookingEditorPage = lazy(() =>
 const InvoicesPage = lazy(() =>
   import('../pages/InvoicesPage').then((page) => ({ default: page.InvoicesPage })),
 )
+const EarningsPage = lazy(() =>
+  import('../pages/EarningsPage').then((page) => ({ default: page.EarningsPage })),
+)
 const InvoiceEditorPage = lazy(() =>
   import('../pages/InvoiceEditorPage').then((page) => ({ default: page.InvoiceEditorPage })),
 )
@@ -51,6 +54,7 @@ export const router = createBrowserRouter([
       { path: 'bookings/new', element: page(BookingEditorPage) },
       { path: 'bookings/:bookingId', element: page(BookingEditorPage) },
       { path: 'invoices', element: page(InvoicesPage) },
+      { path: 'earnings', element: page(EarningsPage) },
       { path: 'invoices/new', element: page(InvoiceEditorPage) },
       { path: 'invoices/:invoiceId', element: page(InvoiceEditorPage) },
       { path: 'documents', element: page(DocumentsPage) },

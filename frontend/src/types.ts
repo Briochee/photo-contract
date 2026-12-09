@@ -192,6 +192,99 @@ export type Profile = {
   default_overtime_rate: string | null
   default_delivery_method: string | null
   default_delivery_deadline: string | null
+  tax_worker_type: 'w9' | 'w2' | null
+  tax_state: string | null
+  tax_filing_status:
+    | 'single'
+    | 'married_joint'
+    | 'married_separate'
+    | 'head_of_household'
+    | 'qualifying_surviving_spouse'
+    | null
+  tax_other_annual_income: string | null
+  tax_other_social_security_wages: string | null
+  tax_other_federal_withheld: string | null
+  tax_other_state_withheld: string | null
+  tax_other_fica_withheld: string | null
+}
+
+export type TaxState = { code: string; name: string; wage_income_tax: boolean }
+export type EarningsPeriod = 'last_month' | 'three_months' | 'six_months' | 'year' | 'ytd'
+export type EarningRecord = {
+  id: string
+  source: 'invoice_payment' | 'manual'
+  earned_at: string
+  description: string
+  reference: string
+  tax_worker_type: 'w9' | 'w2' | null
+  gross_cents: number
+  taxable_income_cents: number
+  sales_tax_cents: number
+  business_expenses_cents: number
+  cash_expenses_cents: number
+  federal_withheld_cents: number
+  state_withheld_cents: number
+  fica_withheld_cents: number
+  notes: string
+}
+export type TaxEstimate = {
+  tax_year: number
+  tax_state: string
+  tax_state_name: string
+  tax_worker_type: 'w9' | 'w2'
+  filing_status: string
+  federal_income_tax_cents: number
+  self_employment_tax_cents: number
+  employee_fica_cents: number
+  additional_medicare_tax_cents: number
+  state_income_tax_cents: number
+  total_tax_cents: number
+  federal_withheld_cents: number
+  state_withheld_cents: number
+  fica_withheld_cents: number
+  remaining_estimate_cents: number
+  recorded_net_business_income_cents: number
+  recorded_w2_wages_cents: number
+  other_annual_income_cents: number
+}
+export type EarningsSummary = {
+  period: EarningsPeriod
+  from_date: string
+  through_date: string
+  totals: {
+    gross_cents: number
+    sales_tax_cents: number
+    expenses_cents: number
+    net_cents: number
+    record_count: number
+  }
+  timeline: Array<{
+    date: string
+    label: string
+    taxable_income_cents: number
+    net_cents: number
+  }>
+  records: EarningRecord[]
+  tax_estimate: TaxEstimate | null
+  tax_profile_ready: boolean
+  tax_schedule_available: boolean
+}
+export type PaymentCalculation = {
+  gross_cents: number
+  sales_tax_cents: number
+  service_fee_cents: number
+  cash_after_fee_cents: number
+  federal_income_tax_cents: number
+  self_employment_tax_cents: number
+  employee_fica_cents: number
+  additional_medicare_tax_cents: number
+  state_income_tax_cents: number
+  tax_reserve_cents: number
+  estimated_take_home_cents: number
+  tax_year: number
+  tax_state_name: string
+  tax_worker_type: 'w9' | 'w2'
+  filing_status: string
 }
 
 export type Settings = {

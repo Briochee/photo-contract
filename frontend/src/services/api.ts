@@ -7,13 +7,17 @@ import type {
   ClientAgreementSummary,
   DataResetResult,
   Dashboard,
+  EarningsPeriod,
+  EarningsSummary,
   DocumentRequest,
   ExpenseInput,
   GeneratedDocument,
   Invoice,
   InvoicePayload,
+  PaymentCalculation,
   Profile,
   Settings,
+  TaxState,
 } from '../types'
 
 function errorMessage(payload: unknown, fallback: string): string {
@@ -74,6 +78,26 @@ function uploadMediaType(file: File): string {
 
 export const api = {
   dashboard: () => request<Dashboard>('/api/dashboard'),
+  earnings: (period: EarningsPeriod) => request<EarningsSummary>(`/api/earnings?period=${period}`),
+  taxStates: () => request<TaxState[]>('/api/earnings/states'),
+  recordEarning: (value: {
+    earned_at: string
+    description: string
+    tax_worker_type: 'w9' | 'w2'
+    gross_amount: string
+    business_expenses: string
+    federal_withheld: string
+    state_withheld: string
+    fica_withheld: string
+    notes: string
+  }) => request<{ id: number; earned_at: string }>('/api/earnings', json('POST', value)),
+  deleteEarning: (id: number) => request<void>(`/api/earnings/${id}`, json('DELETE')),
+  calculatePayment: (value: {
+    amount: string
+    sales_tax_amount: string
+    service_fee_mode: 'none' | 'fixed' | 'percentage'
+    service_fee_value: string
+  }) => request<PaymentCalculation>('/api/earnings/calculate', json('POST', value)),
   clients: (q = '') => request<Client[]>(`/api/clients${q ? `?q=${encodeURIComponent(q)}` : ''}`),
   client: (id: number) =>
     request<
