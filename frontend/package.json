@@ -7,6 +7,9 @@
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
+  "overrides": {
+    "parse5": "^8.1.0"
+  },
   "type": "module",
   "main": "desktop/main.cjs",
   "scripts": {
