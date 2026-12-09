@@ -9,7 +9,16 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from backend.app.api import agreements, bookings, clients, dashboard, documents, invoices, settings
+from backend.app.api import (
+    agreements,
+    bookings,
+    clients,
+    dashboard,
+    documents,
+    earnings,
+    invoices,
+    settings,
+)
 from backend.app.config import FRONTEND_DIST
 from backend.app.logging_config import activity, requests
 
@@ -25,7 +34,16 @@ app.add_middleware(
     allowed_hosts=["localhost", "127.0.0.1", "testserver"],
 )
 
-for route_module in (clients, agreements, bookings, invoices, documents, settings, dashboard):
+for route_module in (
+    clients,
+    agreements,
+    bookings,
+    invoices,
+    documents,
+    settings,
+    dashboard,
+    earnings,
+):
     app.include_router(route_module.router)
 
 

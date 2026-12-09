@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from backend.app.database import get_session
 from backend.app.logging_config import activity
-from backend.app.models import Booking, GeneratedDocument, Invoice, Payment
+from backend.app.models import Booking, GeneratedDocument, Invoice, Payment, PhotographerProfile
 from backend.app.schemas import InvoiceInput, PaymentInput
 from backend.app.services.documents import document_context
 from backend.app.services.domain import (
@@ -237,6 +237,13 @@ def add_payment(invoice_id: int, payload: PaymentInput, session: Session = Depen
         service_fee_mode=service_fee_mode,
         service_fee_value=service_fee_value if service_fee_mode != "none" else "0",
         service_fee_cents=service_fee_cents,
+        tax_worker_type=(
+            session.scalar(
+                select(PhotographerProfile.tax_worker_type)
+                .order_by(PhotographerProfile.id)
+                .limit(1)
+            )
+        ),
     )
     invoice.payments.append(payment)
     session.commit()

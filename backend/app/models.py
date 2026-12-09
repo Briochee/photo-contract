@@ -66,6 +66,16 @@ class PhotographerProfile(TimestampMixin, Base):
     default_overtime_rate_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
     default_delivery_method: Mapped[str | None] = mapped_column(String(80), nullable=True)
     default_delivery_deadline: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    tax_worker_type: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    tax_state: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    tax_filing_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    tax_other_annual_income_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    tax_other_social_security_wages_cents: Mapped[int | None] = mapped_column(
+        Integer, nullable=True
+    )
+    tax_other_federal_withheld_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    tax_other_state_withheld_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    tax_other_fica_withheld_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class MasterAgreement(TimestampMixin, Base):
@@ -305,8 +315,39 @@ class Payment(TimestampMixin, Base):
     service_fee_mode: Mapped[str] = mapped_column(String(12), default="none", nullable=False)
     service_fee_value: Mapped[str] = mapped_column(String(32), default="0", nullable=False)
     service_fee_cents: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    tax_worker_type: Mapped[str | None] = mapped_column(String(8), nullable=True)
 
     invoice: Mapped[Invoice] = relationship(back_populates="payments")
+
+
+class EarningRecord(TimestampMixin, Base):
+    """Manually recorded income that did not originate as an invoice payment."""
+
+    __tablename__ = "earning_records"
+    __table_args__ = (
+        CheckConstraint("gross_cents > 0", name="ck_earning_record_gross_positive"),
+        CheckConstraint(
+            "business_expenses_cents >= 0", name="ck_earning_record_expenses_nonnegative"
+        ),
+        CheckConstraint(
+            "federal_withheld_cents >= 0", name="ck_earning_record_federal_nonnegative"
+        ),
+        CheckConstraint("state_withheld_cents >= 0", name="ck_earning_record_state_nonnegative"),
+        CheckConstraint("fica_withheld_cents >= 0", name="ck_earning_record_fica_nonnegative"),
+        CheckConstraint("tax_worker_type IN ('w9', 'w2')", name="ck_earning_record_tax_type"),
+        Index("ix_earning_records_earned_at", "earned_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    earned_at: Mapped[date] = mapped_column(Date, nullable=False)
+    description: Mapped[str] = mapped_column(String(200), nullable=False)
+    tax_worker_type: Mapped[str] = mapped_column(String(8), nullable=False)
+    gross_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    business_expenses_cents: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    federal_withheld_cents: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    state_withheld_cents: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    fica_withheld_cents: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
 
 
 class GeneratedDocument(TimestampMixin, Base):

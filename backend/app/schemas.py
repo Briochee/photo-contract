@@ -6,6 +6,60 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+_US_TAX_STATES = {
+    "AL",
+    "AK",
+    "AZ",
+    "AR",
+    "CA",
+    "CO",
+    "CT",
+    "DE",
+    "DC",
+    "FL",
+    "GA",
+    "HI",
+    "ID",
+    "IL",
+    "IN",
+    "IA",
+    "KS",
+    "KY",
+    "LA",
+    "ME",
+    "MD",
+    "MA",
+    "MI",
+    "MN",
+    "MS",
+    "MO",
+    "MT",
+    "NE",
+    "NV",
+    "NH",
+    "NJ",
+    "NM",
+    "NY",
+    "NC",
+    "ND",
+    "OH",
+    "OK",
+    "OR",
+    "PA",
+    "RI",
+    "SC",
+    "SD",
+    "TN",
+    "TX",
+    "UT",
+    "VT",
+    "VA",
+    "WA",
+    "WV",
+    "WI",
+    "WY",
+}
+
 
 class APIModel(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
@@ -180,6 +234,25 @@ class PaymentInput(APIModel):
     service_fee_value: str = Field(default="0", max_length=32)
 
 
+class EarningsRecordInput(APIModel):
+    earned_at: date
+    description: str = Field(min_length=1, max_length=200)
+    tax_worker_type: Literal["w9", "w2"]
+    gross_amount: str = Field(min_length=1, max_length=32)
+    business_expenses: str = Field(default="0", max_length=32)
+    federal_withheld: str = Field(default="0", max_length=32)
+    state_withheld: str = Field(default="0", max_length=32)
+    fica_withheld: str = Field(default="0", max_length=32)
+    notes: str = Field(default="", max_length=2000)
+
+
+class PaymentEstimateInput(APIModel):
+    amount: str = Field(min_length=1, max_length=32)
+    sales_tax_amount: str = Field(default="0", max_length=32)
+    service_fee_mode: Literal["none", "fixed", "percentage"] = "none"
+    service_fee_value: str = Field(default="0", max_length=32)
+
+
 class ProfileInput(APIModel):
     legal_name: str = Field(default="", max_length=200)
     business_name: str | None = Field(default=None, max_length=200)
@@ -193,6 +266,23 @@ class ProfileInput(APIModel):
     default_overtime_rate: str | None = Field(default=None, max_length=32)
     default_delivery_method: str | None = Field(default=None, max_length=80)
     default_delivery_deadline: str | None = Field(default=None, max_length=120)
+    tax_worker_type: Literal["w9", "w2"] | None = None
+    tax_state: str | None = Field(default=None, min_length=2, max_length=2)
+    tax_filing_status: (
+        Literal[
+            "single",
+            "married_joint",
+            "married_separate",
+            "head_of_household",
+            "qualifying_surviving_spouse",
+        ]
+        | None
+    ) = None
+    tax_other_annual_income: str | None = Field(default=None, max_length=32)
+    tax_other_social_security_wages: str | None = Field(default=None, max_length=32)
+    tax_other_federal_withheld: str | None = Field(default=None, max_length=32)
+    tax_other_state_withheld: str | None = Field(default=None, max_length=32)
+    tax_other_fica_withheld: str | None = Field(default=None, max_length=32)
 
     @field_validator("email")
     @classmethod
@@ -220,6 +310,32 @@ class ProfileInput(APIModel):
     @field_validator("default_photography_rate", "default_overtime_rate", mode="before")
     @classmethod
     def blank_optional_rate_is_unset(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+    @field_validator("tax_state", mode="before")
+    @classmethod
+    def normalize_tax_state(cls, value: object) -> object:
+        if value is None:
+            return None
+        if isinstance(value, str):
+            normalized = value.strip().upper()
+            if normalized and normalized not in _US_TAX_STATES:
+                raise ValueError("Choose a valid U.S. state or District of Columbia")
+            return normalized or None
+        return value
+
+    @field_validator(
+        "tax_other_annual_income",
+        "tax_other_social_security_wages",
+        "tax_other_federal_withheld",
+        "tax_other_state_withheld",
+        "tax_other_fica_withheld",
+        mode="before",
+    )
+    @classmethod
+    def blank_optional_tax_amount_is_unset(cls, value: object) -> object:
         if isinstance(value, str):
             return value.strip() or None
         return value

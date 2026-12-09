@@ -393,6 +393,24 @@ def set_profile(session: Session, payload: Any) -> PhotographerProfile:
     )
     profile.default_delivery_method = payload.default_delivery_method
     profile.default_delivery_deadline = payload.default_delivery_deadline
+    profile.tax_worker_type = payload.tax_worker_type
+    profile.tax_state = payload.tax_state
+    profile.tax_filing_status = payload.tax_filing_status
+    profile.tax_other_annual_income_cents = _optional_money_to_cents(
+        payload.tax_other_annual_income
+    )
+    profile.tax_other_social_security_wages_cents = _optional_money_to_cents(
+        payload.tax_other_social_security_wages
+    )
+    profile.tax_other_federal_withheld_cents = _optional_money_to_cents(
+        payload.tax_other_federal_withheld
+    )
+    profile.tax_other_state_withheld_cents = _optional_money_to_cents(
+        payload.tax_other_state_withheld
+    )
+    profile.tax_other_fica_withheld_cents = _optional_money_to_cents(
+        payload.tax_other_fica_withheld
+    )
     return profile
 
 
@@ -419,6 +437,24 @@ def profile_values(profile: PhotographerProfile | None) -> dict[str, Any]:
         ),
         "default_delivery_method": profile.default_delivery_method if profile else None,
         "default_delivery_deadline": profile.default_delivery_deadline if profile else None,
+        "tax_worker_type": profile.tax_worker_type if profile else None,
+        "tax_state": profile.tax_state if profile else None,
+        "tax_filing_status": profile.tax_filing_status if profile else None,
+        "tax_other_annual_income": _optional_cents_text(
+            profile.tax_other_annual_income_cents if profile else None
+        ),
+        "tax_other_social_security_wages": _optional_cents_text(
+            profile.tax_other_social_security_wages_cents if profile else None
+        ),
+        "tax_other_federal_withheld": _optional_cents_text(
+            profile.tax_other_federal_withheld_cents if profile else None
+        ),
+        "tax_other_state_withheld": _optional_cents_text(
+            profile.tax_other_state_withheld_cents if profile else None
+        ),
+        "tax_other_fica_withheld": _optional_cents_text(
+            profile.tax_other_fica_withheld_cents if profile else None
+        ),
     }
 
 
@@ -433,3 +469,11 @@ def _datetime(value: datetime | None) -> str | None:
 def _cents_text(cents: int) -> str:
     whole, fraction = divmod(abs(cents), 100)
     return f"{'-' if cents < 0 else ''}{whole}.{fraction:02d}"
+
+
+def _optional_money_to_cents(value: str | None) -> int | None:
+    return money_to_cents(value) if value is not None else None
+
+
+def _optional_cents_text(cents: int | None) -> str | None:
+    return _cents_text(cents) if cents is not None else None

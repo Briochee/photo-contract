@@ -18,6 +18,7 @@ from backend.app.models import (
     BookingAmendment,
     BookingLineItem,
     Client,
+    EarningRecord,
     GeneratedDocument,
     Invoice,
     InvoiceLineItem,
@@ -28,6 +29,7 @@ from backend.app.models import (
 
 _RECORD_MODELS = (
     GeneratedDocument,
+    EarningRecord,
     Payment,
     InvoiceLineItem,
     Invoice,

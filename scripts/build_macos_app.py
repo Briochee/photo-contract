@@ -288,6 +288,7 @@ def main() -> int:
 
     package_data = [
         ("backend/app/templates", "backend/app/templates"),
+        ("backend/app/data", "backend/app/data"),
         ("backend/alembic", "backend/alembic"),
         ("backend/alembic.ini", "backend"),
         ("frontend/dist", "frontend/dist"),
