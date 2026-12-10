@@ -88,6 +88,7 @@ export const api = {
     business_expenses: string
     federal_withheld: string
     state_withheld: string
+    local_withheld: string
     fica_withheld: string
     notes: string
   }) => request<{ id: number; earned_at: string }>('/api/earnings', json('POST', value)),

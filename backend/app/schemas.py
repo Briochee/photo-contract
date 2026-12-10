@@ -242,6 +242,7 @@ class EarningsRecordInput(APIModel):
     business_expenses: str = Field(default="0", max_length=32)
     federal_withheld: str = Field(default="0", max_length=32)
     state_withheld: str = Field(default="0", max_length=32)
+    local_withheld: str = Field(default="0", max_length=32)
     fica_withheld: str = Field(default="0", max_length=32)
     notes: str = Field(default="", max_length=2000)
 
@@ -268,6 +269,8 @@ class ProfileInput(APIModel):
     default_delivery_deadline: str | None = Field(default=None, max_length=120)
     tax_worker_type: Literal["w9", "w2"] | None = None
     tax_state: str | None = Field(default=None, min_length=2, max_length=2)
+    tax_locality: Literal["none", "nyc", "yonkers"] | None = None
+    tax_mctd_zone: Literal["none", "zone1", "zone2"] | None = None
     tax_filing_status: (
         Literal[
             "single",
@@ -278,10 +281,13 @@ class ProfileInput(APIModel):
         ]
         | None
     ) = None
+    tax_dependents: int = Field(default=0, ge=0, le=20)
+    tax_claimed_as_dependent: bool = False
     tax_other_annual_income: str | None = Field(default=None, max_length=32)
     tax_other_social_security_wages: str | None = Field(default=None, max_length=32)
     tax_other_federal_withheld: str | None = Field(default=None, max_length=32)
     tax_other_state_withheld: str | None = Field(default=None, max_length=32)
+    tax_other_local_withheld: str | None = Field(default=None, max_length=32)
     tax_other_fica_withheld: str | None = Field(default=None, max_length=32)
 
     @field_validator("email")
@@ -331,6 +337,7 @@ class ProfileInput(APIModel):
         "tax_other_social_security_wages",
         "tax_other_federal_withheld",
         "tax_other_state_withheld",
+        "tax_other_local_withheld",
         "tax_other_fica_withheld",
         mode="before",
     )
@@ -339,6 +346,14 @@ class ProfileInput(APIModel):
         if isinstance(value, str):
             return value.strip() or None
         return value
+
+    @model_validator(mode="after")
+    def require_new_york_local_tax_choices(self):
+        if self.tax_state == "NY" and self.tax_locality is None:
+            raise ValueError("Choose NYC, Yonkers, or another New York locality")
+        if self.tax_state == "NY" and self.tax_worker_type == "w9" and self.tax_mctd_zone is None:
+            raise ValueError("Choose the MCTD zone for self-employment income, or choose none")
+        return self
 
 
 class AgreementInput(APIModel):

@@ -395,7 +395,15 @@ def set_profile(session: Session, payload: Any) -> PhotographerProfile:
     profile.default_delivery_deadline = payload.default_delivery_deadline
     profile.tax_worker_type = payload.tax_worker_type
     profile.tax_state = payload.tax_state
+    profile.tax_locality = payload.tax_locality if payload.tax_state == "NY" else "none"
+    profile.tax_mctd_zone = (
+        payload.tax_mctd_zone
+        if payload.tax_state == "NY" and payload.tax_worker_type == "w9"
+        else "none"
+    )
     profile.tax_filing_status = payload.tax_filing_status
+    profile.tax_dependents = payload.tax_dependents
+    profile.tax_claimed_as_dependent = payload.tax_claimed_as_dependent
     profile.tax_other_annual_income_cents = _optional_money_to_cents(
         payload.tax_other_annual_income
     )
@@ -407,6 +415,9 @@ def set_profile(session: Session, payload: Any) -> PhotographerProfile:
     )
     profile.tax_other_state_withheld_cents = _optional_money_to_cents(
         payload.tax_other_state_withheld
+    )
+    profile.tax_other_local_withheld_cents = _optional_money_to_cents(
+        payload.tax_other_local_withheld
     )
     profile.tax_other_fica_withheld_cents = _optional_money_to_cents(
         payload.tax_other_fica_withheld
@@ -439,7 +450,11 @@ def profile_values(profile: PhotographerProfile | None) -> dict[str, Any]:
         "default_delivery_deadline": profile.default_delivery_deadline if profile else None,
         "tax_worker_type": profile.tax_worker_type if profile else None,
         "tax_state": profile.tax_state if profile else None,
+        "tax_locality": profile.tax_locality if profile else None,
+        "tax_mctd_zone": profile.tax_mctd_zone if profile else None,
         "tax_filing_status": profile.tax_filing_status if profile else None,
+        "tax_dependents": profile.tax_dependents if profile else 0,
+        "tax_claimed_as_dependent": profile.tax_claimed_as_dependent if profile else False,
         "tax_other_annual_income": _optional_cents_text(
             profile.tax_other_annual_income_cents if profile else None
         ),
@@ -451,6 +466,9 @@ def profile_values(profile: PhotographerProfile | None) -> dict[str, Any]:
         ),
         "tax_other_state_withheld": _optional_cents_text(
             profile.tax_other_state_withheld_cents if profile else None
+        ),
+        "tax_other_local_withheld": _optional_cents_text(
+            profile.tax_other_local_withheld_cents if profile else None
         ),
         "tax_other_fica_withheld": _optional_cents_text(
             profile.tax_other_fica_withheld_cents if profile else None

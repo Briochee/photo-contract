@@ -10,6 +10,8 @@ def _configure_profile(client) -> None:
             "legal_name": "Avery Photographer",
             "tax_worker_type": "w9",
             "tax_state": "NY",
+            "tax_locality": "none",
+            "tax_mctd_zone": "none",
             "tax_filing_status": "single",
         },
     )
@@ -28,6 +30,7 @@ def test_manual_earning_appears_in_ytd_and_payment_calculator(client) -> None:
             "business_expenses": "100.00",
             "federal_withheld": "50.00",
             "state_withheld": "20.00",
+            "local_withheld": "5.00",
             "fica_withheld": "0",
         },
     )
@@ -44,6 +47,7 @@ def test_manual_earning_appears_in_ytd_and_payment_calculator(client) -> None:
     assert summary["tax_profile_ready"] is True
     assert summary["tax_schedule_available"] is True
     assert summary["tax_estimate"]["self_employment_tax_cents"] > 0
+    assert summary["tax_estimate"]["local_withheld_cents"] == 500
 
     calculation = client.post(
         "/api/earnings/calculate",
@@ -70,6 +74,47 @@ def test_payment_calculator_requires_tax_profile(client) -> None:
 
     assert response.status_code == 409
     assert "Settings" in response.json()["detail"]
+
+
+def test_payment_calculator_includes_new_york_city_and_mctmt_tax(client) -> None:
+    response = client.patch(
+        "/api/settings",
+        json={
+            "legal_name": "Avery Photographer",
+            "tax_worker_type": "w9",
+            "tax_state": "NY",
+            "tax_locality": "nyc",
+            "tax_mctd_zone": "zone1",
+            "tax_filing_status": "single",
+        },
+    )
+    assert response.status_code == 200
+
+    calculated = client.post(
+        "/api/earnings/calculate",
+        json={"amount": "250000", "service_fee_mode": "none", "service_fee_value": "0"},
+    )
+
+    assert calculated.status_code == 200
+    result = calculated.json()
+    assert result["local_income_tax_cents"] > 0
+    assert result["local_income_tax_name"] == "New York City resident income tax"
+    assert result["local_income_tax_applicable"] is True
+    assert result["mctmt_applicable"] is True
+    assert result["mctmt_tax_cents"] > 0
+    assert result["tax_reserve_cents"] == sum(
+        result[key]
+        for key in (
+            "federal_income_tax_cents",
+            "self_employment_tax_cents",
+            "employee_fica_cents",
+            "additional_medicare_tax_cents",
+            "state_income_tax_cents",
+            "local_income_tax_cents",
+            "mctmt_tax_cents",
+            "nyc_school_tax_credit_effect_cents",
+        )
+    )
 
 
 def test_invoice_payment_is_counted_once_and_sales_tax_is_not_income(client) -> None:
@@ -143,6 +188,8 @@ def test_invoice_payment_is_counted_once_and_sales_tax_is_not_income(client) -> 
     assert summary["timeline"][-1]["taxable_income_cents"] == 100_000
     assert summary["tax_estimate"]["recorded_net_business_income_cents"] == 100_000
     assert summary["records"][0]["tax_worker_type"] == "w9"
+    assert summary["records"][0]["event_date"] == booking["event_date"]
+    assert summary["records"][0]["tax_contribution_cents"] > 0
 
 
 def test_w2_records_reject_business_expenses(client) -> None:

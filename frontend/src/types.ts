@@ -194,6 +194,8 @@ export type Profile = {
   default_delivery_deadline: string | null
   tax_worker_type: 'w9' | 'w2' | null
   tax_state: string | null
+  tax_locality: 'none' | 'nyc' | 'yonkers' | null
+  tax_mctd_zone: 'none' | 'zone1' | 'zone2' | null
   tax_filing_status:
     | 'single'
     | 'married_joint'
@@ -201,10 +203,13 @@ export type Profile = {
     | 'head_of_household'
     | 'qualifying_surviving_spouse'
     | null
+  tax_dependents: number
+  tax_claimed_as_dependent: boolean
   tax_other_annual_income: string | null
   tax_other_social_security_wages: string | null
   tax_other_federal_withheld: string | null
   tax_other_state_withheld: string | null
+  tax_other_local_withheld: string | null
   tax_other_fica_withheld: string | null
 }
 
@@ -214,6 +219,7 @@ export type EarningRecord = {
   id: string
   source: 'invoice_payment' | 'manual'
   earned_at: string
+  event_date: string | null
   description: string
   reference: string
   tax_worker_type: 'w9' | 'w2' | null
@@ -224,7 +230,9 @@ export type EarningRecord = {
   cash_expenses_cents: number
   federal_withheld_cents: number
   state_withheld_cents: number
+  local_withheld_cents: number
   fica_withheld_cents: number
+  tax_contribution_cents: number
   notes: string
 }
 export type TaxEstimate = {
@@ -238,19 +246,31 @@ export type TaxEstimate = {
   employee_fica_cents: number
   additional_medicare_tax_cents: number
   state_income_tax_cents: number
+  local_income_tax_cents: number
+  local_income_tax_name: string
+  local_income_tax_applicable: boolean
+  nyc_school_tax_credit_cents: number
+  mctmt_tax_cents: number
+  mctmt_applicable: boolean
   total_tax_cents: number
   federal_withheld_cents: number
   state_withheld_cents: number
+  local_withheld_cents: number
   fica_withheld_cents: number
   remaining_estimate_cents: number
   recorded_net_business_income_cents: number
   recorded_w2_wages_cents: number
   other_annual_income_cents: number
+  tax_dependents: number
 }
 export type EarningsSummary = {
   period: EarningsPeriod
   from_date: string
   through_date: string
+  baseline: {
+    taxable_income_cents: number
+    net_cents: number
+  }
   totals: {
     gross_cents: number
     sales_tax_cents: number
@@ -279,6 +299,12 @@ export type PaymentCalculation = {
   employee_fica_cents: number
   additional_medicare_tax_cents: number
   state_income_tax_cents: number
+  local_income_tax_cents: number
+  local_income_tax_name: string
+  local_income_tax_applicable: boolean
+  mctmt_tax_cents: number
+  mctmt_applicable: boolean
+  nyc_school_tax_credit_effect_cents: number
   tax_reserve_cents: number
   estimated_take_home_cents: number
   tax_year: number

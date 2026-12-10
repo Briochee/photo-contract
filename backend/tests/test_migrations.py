@@ -44,7 +44,7 @@ def test_single_baseline_creates_latest_schema(tmp_path) -> None:
         assert agreement_columns["effective_date"]["nullable"]
         with engine.connect() as connection:
             assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-                "0005_earnings_and_tax_profile"
+                "0006_new_york_local_tax_inputs"
             )
             payment_columns = {column["name"] for column in inspector.get_columns("payments")}
             assert {
@@ -57,21 +57,31 @@ def test_single_baseline_creates_latest_schema(tmp_path) -> None:
             assert {
                 "tax_worker_type",
                 "tax_state",
+                "tax_locality",
+                "tax_mctd_zone",
                 "tax_filing_status",
                 "tax_other_annual_income_cents",
+                "tax_other_local_withheld_cents",
+                "tax_dependents",
+                "tax_claimed_as_dependent",
             }.issubset(profile_columns)
+            earning_columns = {
+                column["name"] for column in inspector.get_columns("earning_records")
+            }
+            assert "local_withheld_cents" in earning_columns
     finally:
         engine.dispose()
 
     script = ScriptDirectory.from_config(Config("backend/alembic.ini"))
     revisions = list(script.walk_revisions())
-    assert script.get_heads() == ["0005_earnings_and_tax_profile"]
+    assert script.get_heads() == ["0006_new_york_local_tax_inputs"]
     assert {revision.revision for revision in revisions} == {
         CURRENT_REVISION,
         "0002_booking_lifecycle",
         "0003_optional_document_client",
         "0004_payment_service_fees",
         "0005_earnings_and_tax_profile",
+        "0006_new_york_local_tax_inputs",
     }
 
 
@@ -186,7 +196,7 @@ def test_legacy_0003_database_migrates_without_losing_records(tmp_path) -> None:
             (accepted_booking_id, "finalized"),
         ]
         assert booking_document_status == "pending"
-        assert revision == "0005_earnings_and_tax_profile"
+        assert revision == "0006_new_york_local_tax_inputs"
     finally:
         engine.dispose()
 

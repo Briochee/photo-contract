@@ -120,6 +120,8 @@ export const profileSchema = z.object({
     (value) => value === null || /^[A-Z]{2}$/.test(value),
     'Choose a state from the list',
   ),
+  tax_locality: optionalEnum(['none', 'nyc', 'yonkers']),
+  tax_mctd_zone: optionalEnum(['none', 'zone1', 'zone2']),
   tax_filing_status: optionalEnum([
     'single',
     'married_joint',
@@ -127,11 +129,29 @@ export const profileSchema = z.object({
     'head_of_household',
     'qualifying_surviving_spouse',
   ]),
+  tax_dependents: z.coerce.number().int().min(0).max(20),
+  tax_claimed_as_dependent: z.boolean(),
   tax_other_annual_income: optionalDecimalString('Other annual income'),
   tax_other_social_security_wages: optionalDecimalString('Other Social Security wages'),
   tax_other_federal_withheld: optionalDecimalString('Other federal taxes paid'),
   tax_other_state_withheld: optionalDecimalString('Other state taxes paid'),
+  tax_other_local_withheld: optionalDecimalString('Other local taxes paid'),
   tax_other_fica_withheld: optionalDecimalString('Other Social Security and Medicare paid'),
+}).superRefine((value, context) => {
+  if (value.tax_state === 'NY' && value.tax_locality === null) {
+    context.addIssue({
+      code: 'custom',
+      path: ['tax_locality'],
+      message: 'Choose NYC, Yonkers, or another New York locality',
+    })
+  }
+  if (value.tax_state === 'NY' && value.tax_worker_type === 'w9' && value.tax_mctd_zone === null) {
+    context.addIssue({
+      code: 'custom',
+      path: ['tax_mctd_zone'],
+      message: 'Choose an MCTD zone or select no MCTD earnings',
+    })
+  }
 })
 
 const optionalMoneyInput = (label: string) =>
@@ -166,6 +186,7 @@ export const earningRecordSchema = z
     business_expenses: optionalMoneyInput('Business expenses').default('0'),
     federal_withheld: optionalMoneyInput('Federal tax paid').default('0'),
     state_withheld: optionalMoneyInput('State tax paid').default('0'),
+    local_withheld: optionalMoneyInput('Local tax paid').default('0'),
     fica_withheld: optionalMoneyInput('Social Security and Medicare paid').default('0'),
     notes: z.string().max(2000).default(''),
   })

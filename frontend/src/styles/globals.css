@@ -185,6 +185,12 @@ h3 {
   background: var(--surface-raised);
   padding: 0.55rem 0.65rem;
 }
+.field input[type='checkbox'] {
+  width: 1rem;
+  min-height: 1rem;
+  padding: 0;
+  accent-color: var(--accent);
+}
 .field textarea {
   min-height: 92px;
   resize: vertical;

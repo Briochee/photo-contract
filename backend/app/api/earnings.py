@@ -6,7 +6,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from backend.app.database import get_session
@@ -79,6 +79,7 @@ def _records(
                 "id": f"payment-{payment.id}",
                 "source": "invoice_payment",
                 "earned_at": payment.paid_at.isoformat(),
+                "event_date": payment.invoice.booking.event_date.isoformat(),
                 "description": f"{event_name} · {payment.invoice.invoice_ref}",
                 "reference": payment.invoice.invoice_ref,
                 "tax_worker_type": worker_type,
@@ -89,7 +90,9 @@ def _records(
                 "cash_expenses_cents": fee_cents,
                 "federal_withheld_cents": 0,
                 "state_withheld_cents": 0,
+                "local_withheld_cents": 0,
                 "fica_withheld_cents": 0,
+                "tax_contribution_cents": 0,
                 "notes": payment.notes,
             }
         )
@@ -105,6 +108,7 @@ def _records(
                 "id": f"earning-{earning.id}",
                 "source": "manual",
                 "earned_at": earning.earned_at.isoformat(),
+                "event_date": None,
                 "description": earning.description,
                 "reference": "",
                 "tax_worker_type": earning.tax_worker_type,
@@ -115,11 +119,39 @@ def _records(
                 "cash_expenses_cents": earning.business_expenses_cents,
                 "federal_withheld_cents": earning.federal_withheld_cents,
                 "state_withheld_cents": earning.state_withheld_cents,
+                "local_withheld_cents": earning.local_withheld_cents,
                 "fica_withheld_cents": earning.fica_withheld_cents,
+                "tax_contribution_cents": 0,
                 "notes": earning.notes,
             }
         )
     return sorted(rows, key=lambda row: (row["earned_at"], row["id"]))
+
+
+def _range_baseline(
+    session: Session, start: date, profile: PhotographerProfile | None
+) -> dict[str, int]:
+    last_payment_date = session.scalar(
+        select(func.max(Payment.paid_at)).where(Payment.paid_at < start)
+    )
+    last_manual_date = session.scalar(
+        select(func.max(EarningRecord.earned_at)).where(EarningRecord.earned_at < start)
+    )
+    prior_dates = [value for value in (last_payment_date, last_manual_date) if value is not None]
+    if not prior_dates:
+        return {"taxable_income_cents": 0, "net_cents": 0}
+
+    last_date = max(prior_dates)
+    prior_records = _records(session, last_date, last_date, profile)
+    if not prior_records:
+        return {"taxable_income_cents": 0, "net_cents": 0}
+
+    last_record = prior_records[-1]
+    taxable_income = int(last_record["taxable_income_cents"])
+    return {
+        "taxable_income_cents": taxable_income,
+        "net_cents": taxable_income - int(last_record["cash_expenses_cents"]),
+    }
 
 
 def _period_start(period: Period, today: date) -> date:
@@ -149,6 +181,7 @@ def get_earnings(
     start = _period_start(period, today)
     profile = _profile(session)
     rows = _records(session, start, today, profile)
+    baseline = _range_baseline(session, start, profile)
     totals = {
         "gross_cents": sum(row["gross_cents"] for row in rows),
         "sales_tax_cents": sum(row["sales_tax_cents"] for row in rows),
@@ -161,12 +194,10 @@ def get_earnings(
     )
     for row in rows:
         earned = date.fromisoformat(row["earned_at"])
-        key = earned.isoformat() if period == "last_month" else earned.strftime("%Y-%m")
+        key = earned.isoformat()
         bucket = buckets[key]
         bucket["date"] = key
-        bucket["label"] = (
-            f"{earned.day} {earned:%b}" if period == "last_month" else earned.strftime("%b %Y")
-        )
+        bucket["label"] = f"{earned.day} {earned:%b}"
         bucket["taxable_income_cents"] = (
             int(bucket["taxable_income_cents"]) + row["taxable_income_cents"]
         )
@@ -175,37 +206,19 @@ def get_earnings(
         )
 
     timeline: list[dict[str, int | str]] = []
-    if period == "last_month":
-        cursor = start
-        while cursor <= today:
-            key = cursor.isoformat()
-            item = buckets.get(key)
-            timeline.append(
-                item
-                or {
-                    "date": key,
-                    "label": f"{cursor.day} {cursor:%b}",
-                    "taxable_income_cents": 0,
-                    "net_cents": 0,
-                }
-            )
-            cursor += timedelta(days=1)
-    else:
-        cursor = start.replace(day=1)
-        last_month = today.replace(day=1)
-        while cursor <= last_month:
-            key = cursor.strftime("%Y-%m")
-            item = buckets.get(key)
-            timeline.append(
-                item
-                or {
-                    "date": key,
-                    "label": cursor.strftime("%b %Y"),
-                    "taxable_income_cents": 0,
-                    "net_cents": 0,
-                }
-            )
-            cursor = (cursor.replace(day=28) + timedelta(days=4)).replace(day=1)
+    cursor = start
+    while cursor <= today:
+        key = cursor.isoformat()
+        timeline.append(
+            buckets.get(key)
+            or {
+                "date": key,
+                "label": f"{cursor.day} {cursor:%b}",
+                "taxable_income_cents": 0,
+                "net_cents": 0,
+            }
+        )
+        cursor += timedelta(days=1)
 
     annual_records = _tax_records(session, today, profile)
     profile_ready = tax_profile_ready(profile)
@@ -215,10 +228,23 @@ def get_earnings(
         if profile_ready and schedule_available
         else None
     )
+    if tax_estimate is not None:
+        total_tax_cents = int(tax_estimate["total_tax_cents"])
+        annual_by_id = {row["id"]: row for row in annual_records}
+        for row in rows:
+            if row["id"] in annual_by_id:
+                tax_without_record = calculate_tax_estimate(
+                    profile,
+                    [candidate for candidate in annual_records if candidate["id"] != row["id"]],
+                )
+                row["tax_contribution_cents"] = total_tax_cents - int(
+                    tax_without_record["total_tax_cents"]
+                )
     return {
         "period": period,
         "from_date": start.isoformat(),
         "through_date": today.isoformat(),
+        "baseline": baseline,
         "totals": totals,
         "timeline": timeline,
         "records": rows,
@@ -242,6 +268,7 @@ def record_earning(payload: EarningsRecordInput, session: Session = Depends(get_
                 payload.federal_withheld, "federal taxes paid"
             ),
             "state_withheld_cents": money_to_cents(payload.state_withheld, "state taxes paid"),
+            "local_withheld_cents": money_to_cents(payload.local_withheld, "local taxes paid"),
             "fica_withheld_cents": money_to_cents(
                 payload.fica_withheld, "Social Security and Medicare paid"
             ),
@@ -327,7 +354,23 @@ def calculate_payment(payload: PaymentEstimateInput, session: Session = Depends(
     state_income = max(
         int(after["state_income_tax_cents"]) - int(before["state_income_tax_cents"]), 0
     )
-    reserve = fed_income + self_employment + employee_fica + additional_medicare + state_income
+    local_income = max(
+        int(after["local_income_tax_cents"]) - int(before["local_income_tax_cents"]), 0
+    )
+    mctmt = max(int(after["mctmt_tax_cents"]) - int(before["mctmt_tax_cents"]), 0)
+    nyc_credit_effect = int(before["nyc_school_tax_credit_cents"]) - int(
+        after["nyc_school_tax_credit_cents"]
+    )
+    reserve = (
+        fed_income
+        + self_employment
+        + employee_fica
+        + additional_medicare
+        + state_income
+        + local_income
+        + mctmt
+        + nyc_credit_effect
+    )
     return {
         "gross_cents": amount_cents,
         "sales_tax_cents": sales_tax_cents,
@@ -338,6 +381,12 @@ def calculate_payment(payload: PaymentEstimateInput, session: Session = Depends(
         "employee_fica_cents": employee_fica,
         "additional_medicare_tax_cents": additional_medicare,
         "state_income_tax_cents": state_income,
+        "local_income_tax_cents": local_income,
+        "local_income_tax_name": after["local_income_tax_name"],
+        "local_income_tax_applicable": after["local_income_tax_applicable"],
+        "mctmt_tax_cents": mctmt,
+        "mctmt_applicable": after["mctmt_applicable"],
+        "nyc_school_tax_credit_effect_cents": nyc_credit_effect,
         "tax_reserve_cents": reserve,
         "estimated_take_home_cents": amount_cents - sales_tax_cents - fee_cents - reserve,
         "tax_year": after["tax_year"],

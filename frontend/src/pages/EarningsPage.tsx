@@ -54,6 +54,7 @@ export function EarningsPage() {
       business_expenses: '0',
       federal_withheld: '0',
       state_withheld: '0',
+      local_withheld: '0',
       fica_withheld: '0',
       notes: '',
     },
@@ -79,6 +80,7 @@ export function EarningsPage() {
         business_expenses: '0',
         federal_withheld: '0',
         state_withheld: '0',
+        local_withheld: '0',
         fica_withheld: '0',
         notes: '',
       })
@@ -171,9 +173,8 @@ export function EarningsPage() {
               <Panel>
                 <div className={styles.rangeBar}>
                   <div>
-                    <h2 className={styles.sectionTitle}>
-                      {earnings.data.tax_estimate.tax_year} tax estimate
-                    </h2>
+                    <span className="eyebrow">Tax year {earnings.data.tax_estimate.tax_year}</span>
+                    <h2 className={styles.sectionTitle}>Estimated tax breakdown</h2>
                     <p className={styles.periodLabel}>
                       {earnings.data.tax_estimate.tax_state_name} ·{' '}
                       {earnings.data.tax_estimate.tax_worker_type === 'w9'
@@ -182,6 +183,19 @@ export function EarningsPage() {
                     </p>
                   </div>
                   <Link to="/settings">Edit tax assumptions</Link>
+                </div>
+                <div className={styles.taxYearBanner}>
+                  <strong>{earnings.data.tax_estimate.tax_year} tax year</strong>
+                  <span>
+                    Federal · {earnings.data.tax_estimate.tax_state_name} state
+                    {earnings.data.tax_estimate.nyc_school_tax_credit_cents > 0
+                      ? ' (NYC school tax credit included)'
+                      : ''}
+                    {earnings.data.tax_estimate.local_income_tax_applicable
+                      ? ` · ${earnings.data.tax_estimate.local_income_tax_name}`
+                      : ''}
+                    {earnings.data.tax_estimate.mctmt_applicable ? ' · MCTMT' : ''}
+                  </span>
                 </div>
                 <div className={styles.taxGrid}>
                   <TaxValue
@@ -206,8 +220,31 @@ export function EarningsPage() {
                     />
                   )}
                   <TaxValue
-                    label="State income tax"
+                    label={`${earnings.data.tax_estimate.tax_state_name} state income tax`}
                     cents={earnings.data.tax_estimate.state_income_tax_cents}
+                  />
+                  {earnings.data.tax_estimate.local_income_tax_applicable && (
+                    <TaxValue
+                      label={earnings.data.tax_estimate.local_income_tax_name}
+                      cents={earnings.data.tax_estimate.local_income_tax_cents}
+                    />
+                  )}
+                  {earnings.data.tax_estimate.mctmt_applicable && (
+                    <TaxValue
+                      label="Metropolitan Commuter Transportation Mobility Tax"
+                      cents={earnings.data.tax_estimate.mctmt_tax_cents}
+                    />
+                  )}
+                  {earnings.data.tax_estimate.nyc_school_tax_credit_cents > 0 && (
+                    <TaxValue
+                      label="NYC school tax credits"
+                      cents={-earnings.data.tax_estimate.nyc_school_tax_credit_cents}
+                    />
+                  )}
+                  <TaxValue
+                    label="Total estimated tax"
+                    cents={earnings.data.tax_estimate.total_tax_cents}
+                    strong
                   />
                   <TaxValue
                     label="Estimated remaining"
@@ -216,15 +253,14 @@ export function EarningsPage() {
                   />
                 </div>
                 <p className={styles.taxNote}>
-                  Estimate uses earnings recorded for {earnings.data.tax_estimate.tax_year} and
-                  outside income and payments entered in Settings. It does not project future
-                  income.{' '}
-                  {earnings.data.tax_estimate.tax_state === 'NY'
-                    ? 'New York City and other local taxes are not included. '
-                    : ''}
-                  Sales tax collected on invoices is excluded from taxable earnings. Federal and
-                  state schedules are approximations; credits, itemized deductions, special state
-                  adjustments, and other tax situations may change your result.
+                  Estimate uses income recorded for tax year {earnings.data.tax_estimate.tax_year}
+                  and outside income and payments entered in Settings. It does not project future
+                  income. New York estimates include State income tax and, when selected, NYC or
+                  Yonkers resident tax and self-employment MCTMT. Sales tax collected on invoices is
+                  excluded from taxable earnings. These are planning estimates; credits, itemized
+                  deductions, NY high-income adjustments, other local taxes, and other tax
+                  situations may change your result. Update Contract Studio when new tax-year
+                  schedules are available.
                 </p>
               </Panel>
             ) : isTaxReady && !isTaxScheduleAvailable ? (
@@ -258,7 +294,10 @@ export function EarningsPage() {
             <Panel>
               <div className={styles.rangeBar}>
                 <div>
-                  <h2 className={styles.sectionTitle}>Payment calculator</h2>
+                  <h2 className={styles.sectionTitle}>
+                    {earnings.data.tax_estimate?.tax_year ?? new Date().getFullYear()} payment
+                    calculator
+                  </h2>
                   <p className={styles.periodLabel}>
                     Estimate a reserve before you record or spend a payment.
                   </p>
@@ -363,9 +402,31 @@ export function EarningsPage() {
                     </div>
                   )}
                   <div>
-                    <span>Estimated state reserve</span>
+                    <span>
+                      Estimated {calculator.data.tax_state_name} state reserve
+                    </span>
                     <strong>{money(calculator.data.state_income_tax_cents)}</strong>
                   </div>
+                  {calculator.data.local_income_tax_applicable && (
+                    <div>
+                      <span>{calculator.data.local_income_tax_name}</span>
+                      <strong>{money(calculator.data.local_income_tax_cents)}</strong>
+                    </div>
+                  )}
+                  {calculator.data.mctmt_applicable && (
+                    <div>
+                      <span>Metropolitan Commuter Transportation Mobility Tax</span>
+                      <strong>{money(calculator.data.mctmt_tax_cents)}</strong>
+                    </div>
+                  )}
+                  {calculator.data.nyc_school_tax_credit_effect_cents !== 0 && (
+                    <div>
+                      <span>NYC school tax credit impact</span>
+                      <strong>
+                        {money(calculator.data.nyc_school_tax_credit_effect_cents)}
+                      </strong>
+                    </div>
+                  )}
                   <div className={styles.calculationTotal}>
                     <span>Suggested total tax reserve</span>
                     <strong>{money(calculator.data.tax_reserve_cents)}</strong>
@@ -377,9 +438,10 @@ export function EarningsPage() {
                 </div>
               )}
               <p className={styles.taxNote}>
-                This estimates the additional tax on this payment after the income already recorded
-                this year. It is not a bill or a filing calculation. Update the income assumptions
-                in Settings for work and taxes recorded outside Contract Studio.
+                This estimates additional federal, state, and applicable local tax on this payment
+                after income already recorded for the selected tax year. It is not a bill or filing
+                calculation. Update the income assumptions in Settings for work and taxes recorded
+                outside Contract Studio.
                 {calculator.data?.tax_worker_type === 'w2'
                   ? ' W-2 payroll withholding on this specific paycheck is not included, so actual paycheck take-home may differ.'
                   : ''}
@@ -471,6 +533,16 @@ export function EarningsPage() {
                     min="0"
                     step="0.01"
                     {...recordForm.register('state_withheld')}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="earning-local">Local taxes paid / withheld ($)</label>
+                  <input
+                    id="earning-local"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    {...recordForm.register('local_withheld')}
                   />
                 </div>
                 <div className="field">

@@ -8,7 +8,7 @@ Contract Studio is a local-first desktop workspace for photographers who manage 
 - Create master agreements from the bundled Markdown template or upload your own; each agreement keeps its text snapshot.
 - Build bookings with event details, coverage, deliverables, fees, expenses, exceptions, and acceptance status.
 - Prepare invoices from booking charges, configure tax, record payments, and retain immutable issued versions.
-- Review earnings over rolling periods or year to date, record income outside invoices, and estimate a federal/state tax reserve for a payment.
+- Review earnings over rolling periods or year to date, inspect event-level tax contributions, record outside income, and estimate federal, state, and supported local taxes for a payment. The tax year is shown with each estimate.
 - Generate, preview, and download agreement, booking confirmation, and invoice PDFs. Upload signed copies and keep other reference documents, such as a W-9, in the local document library.
 - Back up and restore the local database and document collection.
 

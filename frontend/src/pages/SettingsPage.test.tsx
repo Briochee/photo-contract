@@ -26,11 +26,16 @@ const settings: Settings = {
     default_delivery_deadline: null,
     tax_worker_type: null,
     tax_state: null,
+    tax_locality: null,
+    tax_mctd_zone: null,
     tax_filing_status: null,
+    tax_dependents: 0,
+    tax_claimed_as_dependent: false,
     tax_other_annual_income: null,
     tax_other_social_security_wages: null,
     tax_other_federal_withheld: null,
     tax_other_state_withheld: null,
+    tax_other_local_withheld: null,
     tax_other_fica_withheld: null,
   },
   output_directory: '/tmp/photo-contract/documents',
@@ -48,6 +53,10 @@ describe('SettingsPage', () => {
 
   it('loads and saves a profile with no business name or optional defaults', async () => {
     const user = userEvent.setup()
+    vi.mocked(api.updateSettings).mockImplementation(async (profile) => ({
+      ...settings,
+      profile,
+    }))
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={queryClient}>
@@ -77,14 +86,23 @@ describe('SettingsPage', () => {
           default_delivery_deadline: null,
           tax_worker_type: null,
           tax_state: null,
+          tax_locality: null,
+          tax_mctd_zone: null,
           tax_filing_status: null,
+          tax_dependents: 0,
+          tax_claimed_as_dependent: false,
           tax_other_annual_income: null,
           tax_other_social_security_wages: null,
           tax_other_federal_withheld: null,
           tax_other_state_withheld: null,
+          tax_other_local_withheld: null,
           tax_other_fica_withheld: null,
         }),
       ),
     )
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Photographer profile and tax preferences saved locally.',
+    )
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeInTheDocument()
   })
 })

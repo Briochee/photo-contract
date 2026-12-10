@@ -3,6 +3,7 @@
 from datetime import UTC, date, datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -68,13 +69,18 @@ class PhotographerProfile(TimestampMixin, Base):
     default_delivery_deadline: Mapped[str | None] = mapped_column(String(120), nullable=True)
     tax_worker_type: Mapped[str | None] = mapped_column(String(8), nullable=True)
     tax_state: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    tax_locality: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    tax_mctd_zone: Mapped[str | None] = mapped_column(String(8), nullable=True)
     tax_filing_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    tax_dependents: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    tax_claimed_as_dependent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     tax_other_annual_income_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
     tax_other_social_security_wages_cents: Mapped[int | None] = mapped_column(
         Integer, nullable=True
     )
     tax_other_federal_withheld_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
     tax_other_state_withheld_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    tax_other_local_withheld_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
     tax_other_fica_withheld_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
@@ -333,6 +339,7 @@ class EarningRecord(TimestampMixin, Base):
             "federal_withheld_cents >= 0", name="ck_earning_record_federal_nonnegative"
         ),
         CheckConstraint("state_withheld_cents >= 0", name="ck_earning_record_state_nonnegative"),
+        CheckConstraint("local_withheld_cents >= 0", name="ck_earning_record_local_nonnegative"),
         CheckConstraint("fica_withheld_cents >= 0", name="ck_earning_record_fica_nonnegative"),
         CheckConstraint("tax_worker_type IN ('w9', 'w2')", name="ck_earning_record_tax_type"),
         Index("ix_earning_records_earned_at", "earned_at"),
@@ -346,6 +353,7 @@ class EarningRecord(TimestampMixin, Base):
     business_expenses_cents: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     federal_withheld_cents: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     state_withheld_cents: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    local_withheld_cents: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     fica_withheld_cents: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
 

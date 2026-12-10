@@ -12,6 +12,8 @@ def _profile(**overrides) -> PhotographerProfile:
     values = {
         "tax_worker_type": "w9",
         "tax_state": "NY",
+        "tax_locality": "none",
+        "tax_mctd_zone": "none",
         "tax_filing_status": "single",
     }
     values.update(overrides)
@@ -33,6 +35,68 @@ def test_w9_estimate_calculates_self_employment_tax_and_uses_state_schedule() ->
     assert estimate["self_employment_tax_cents"] == 1_412_955
     assert estimate["state_income_tax_cents"] > 0
     assert estimate["tax_state_name"] == "New York"
+    assert estimate["local_income_tax_cents"] == 0
+    assert estimate["local_income_tax_applicable"] is False
+
+
+def test_new_york_city_estimate_includes_local_tax_and_school_credit() -> None:
+    estimate = calculate_tax_estimate(
+        _profile(tax_locality="nyc"),
+        [{"tax_worker_type": "w9", "gross_cents": 10_000_000, "business_expenses_cents": 0}],
+    )
+
+    assert estimate["state_income_tax_cents"] > 0
+    assert estimate["local_income_tax_cents"] > 0
+    assert estimate["local_income_tax_name"] == "New York City resident income tax"
+    assert estimate["local_income_tax_applicable"] is True
+    assert estimate["nyc_school_tax_credit_cents"] > 0
+    assert estimate["total_tax_cents"] == max(
+        sum(
+        estimate[key]
+        for key in (
+            "federal_income_tax_cents",
+            "self_employment_tax_cents",
+            "additional_medicare_tax_cents",
+            "state_income_tax_cents",
+            "local_income_tax_cents",
+            "mctmt_tax_cents",
+        )
+        )
+        - estimate["nyc_school_tax_credit_cents"],
+        0,
+    )
+    assert estimate["state_income_tax_cents"] > estimate["nyc_school_tax_credit_cents"]
+
+
+def test_nyc_school_credits_are_not_estimated_when_another_filer_can_claim_you() -> None:
+    estimate = calculate_tax_estimate(
+        _profile(tax_locality="nyc", tax_claimed_as_dependent=True),
+        [{"tax_worker_type": "w2", "gross_cents": 10_000_000}],
+    )
+
+    assert estimate["nyc_school_tax_credit_cents"] == 0
+
+
+def test_nyc_rate_reduction_credit_uses_city_taxable_income_limit() -> None:
+    estimate = calculate_tax_estimate(
+        _profile(tax_locality="nyc", tax_worker_type="w2"),
+        [{"tax_worker_type": "w2", "gross_cents": 50_400_000}],
+    )
+
+    assert estimate["nyc_school_tax_credit_cents"] > 0
+
+
+def test_yonkers_and_mctmt_estimates_are_separate_from_state_and_federal_tax() -> None:
+    estimate = calculate_tax_estimate(
+        _profile(tax_locality="yonkers", tax_mctd_zone="zone1"),
+        [{"tax_worker_type": "w9", "gross_cents": 25_000_000, "business_expenses_cents": 0}],
+    )
+
+    assert estimate["local_income_tax_name"] == "Yonkers resident tax surcharge"
+    assert estimate["local_income_tax_applicable"] is True
+    assert estimate["local_income_tax_cents"] > 0
+    assert estimate["mctmt_tax_cents"] > 0
+    assert estimate["total_tax_cents"] > estimate["local_income_tax_cents"]
 
 
 def test_w9_social_security_component_respects_other_w2_wages() -> None:

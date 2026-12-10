@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { ErrorMessage, FieldError, Loading, PageHeader, Panel } from '../components/common/Ui'
 import { api } from '../services/api'
@@ -22,11 +22,16 @@ function profileFormValues(profile: Profile): FormInput {
     default_delivery_deadline: profile.default_delivery_deadline ?? '',
     tax_worker_type: profile.tax_worker_type ?? '',
     tax_state: profile.tax_state ?? '',
+    tax_locality: profile.tax_locality ?? '',
+    tax_mctd_zone: profile.tax_mctd_zone ?? '',
     tax_filing_status: profile.tax_filing_status ?? '',
+    tax_dependents: profile.tax_dependents ?? 0,
+    tax_claimed_as_dependent: profile.tax_claimed_as_dependent ?? false,
     tax_other_annual_income: profile.tax_other_annual_income ?? '',
     tax_other_social_security_wages: profile.tax_other_social_security_wages ?? '',
     tax_other_federal_withheld: profile.tax_other_federal_withheld ?? '',
     tax_other_state_withheld: profile.tax_other_state_withheld ?? '',
+    tax_other_local_withheld: profile.tax_other_local_withheld ?? '',
     tax_other_fica_withheld: profile.tax_other_fica_withheld ?? '',
   }
 }
@@ -40,17 +45,22 @@ export function SettingsPage() {
     queryFn: () => api.agreementTemplate(),
   })
   const form = useForm<FormInput, unknown, Values>({ resolver: zodResolver(profileSchema) })
+  const selectedTaxState = useWatch({ control: form.control, name: 'tax_state' })
+  const selectedTaxWorkerType = useWatch({ control: form.control, name: 'tax_worker_type' })
   const [templateContent, setTemplateContent] = useState<string | null>(null)
   const [templateFileName, setTemplateFileName] = useState('')
   const [templateMessage, setTemplateMessage] = useState('')
+  const [profileMessage, setProfileMessage] = useState('')
   const editorContent = templateContent ?? agreementTemplate.data?.content ?? ''
   useEffect(() => {
     if (settings.data) form.reset(profileFormValues(settings.data.profile))
   }, [settings.data, form])
   const update = useMutation({
     mutationFn: (profile: Profile) => api.updateSettings(profile),
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
       await queryClient.invalidateQueries({ queryKey: ['settings'] })
+      form.reset(profileFormValues(saved.profile))
+      setProfileMessage('Photographer profile and tax preferences saved locally.')
     },
   })
   const clearData = useMutation({
@@ -124,7 +134,14 @@ export function SettingsPage() {
             <h2>Photographer profile</h2>
             <span className="eyebrow">Used in future documents</span>
           </div>
-          <form className="form-grid" onSubmit={form.handleSubmit((value) => update.mutate(value))}>
+          <form
+            className="form-grid"
+            onSubmit={form.handleSubmit((value) => {
+              setProfileMessage('')
+              update.mutate(value)
+            })}
+            onChange={() => setProfileMessage('')}
+          >
             <div className="field">
               <label htmlFor="legal_name">Photographer legal name</label>
               <input id="legal_name" {...form.register('legal_name')} />
@@ -221,7 +238,8 @@ export function SettingsPage() {
               </div>
               <p className="muted">
                 These assumptions are used for payment estimates. Tax results are estimates for
-                federal and state income/payroll taxes; city and local taxes are not included.
+                federal, state, New York City or Yonkers local income taxes, and applicable
+                self-employment taxes. The selected tax year appears on the Earnings page.
               </p>
             </div>
             <div className="field">
@@ -253,6 +271,43 @@ export function SettingsPage() {
                 <FieldError>{form.formState.errors.tax_state.message}</FieldError>
               )}
             </div>
+            {selectedTaxState === 'NY' && (
+              <>
+                <div className="field">
+                  <label htmlFor="tax_locality">New York local residence</label>
+                  <select id="tax_locality" {...form.register('tax_locality')}>
+                    <option value="">Choose a local tax status</option>
+                    <option value="none">Other New York locality</option>
+                    <option value="nyc">New York City resident</option>
+                    <option value="yonkers">Yonkers resident</option>
+                  </select>
+                  <span className="field-hint">
+                    NYC city income tax or the Yonkers resident surcharge is estimated separately.
+                  </span>
+                  {form.formState.errors.tax_locality && (
+                    <FieldError>{form.formState.errors.tax_locality.message}</FieldError>
+                  )}
+                </div>
+                {selectedTaxWorkerType === 'w9' && (
+                  <div className="field">
+                    <label htmlFor="tax_mctd_zone">MCTD self-employment business zone</label>
+                    <select id="tax_mctd_zone" {...form.register('tax_mctd_zone')}>
+                      <option value="">Choose a zone or no MCTD earnings</option>
+                      <option value="none">No MCTD-attributed earnings</option>
+                      <option value="zone1">Zone 1 · 0.60%</option>
+                      <option value="zone2">Zone 2 · 0.34%</option>
+                    </select>
+                    <span className="field-hint">
+                      Select by where your self-employment business activity occurs, not your home
+                      address.
+                    </span>
+                    {form.formState.errors.tax_mctd_zone && (
+                      <FieldError>{form.formState.errors.tax_mctd_zone.message}</FieldError>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
             <div className="field">
               <label htmlFor="tax_filing_status">Federal filing status</label>
               <select id="tax_filing_status" {...form.register('tax_filing_status')}>
@@ -267,6 +322,42 @@ export function SettingsPage() {
                 <FieldError>{form.formState.errors.tax_filing_status.message}</FieldError>
               )}
             </div>
+            {selectedTaxState === 'NY' && (
+              <div className="field">
+                <label htmlFor="tax_dependents">New York dependents</label>
+                <input
+                  id="tax_dependents"
+                  type="number"
+                  min="0"
+                  max="20"
+                  step="1"
+                  {...form.register('tax_dependents', { valueAsNumber: true })}
+                />
+                <span className="field-hint">
+                  Used for the New York dependent exemption. It does not estimate federal credits.
+                </span>
+                {form.formState.errors.tax_dependents && (
+                  <FieldError>{form.formState.errors.tax_dependents.message}</FieldError>
+                )}
+              </div>
+            )}
+            {selectedTaxState === 'NY' &&
+              (selectedTaxWorkerType === 'w9' || selectedTaxWorkerType === 'w2') && (
+                <div className="field">
+                  <label htmlFor="tax_claimed_as_dependent">
+                    Can another taxpayer claim you as a dependent?
+                  </label>
+                  <input
+                    id="tax_claimed_as_dependent"
+                    type="checkbox"
+                    {...form.register('tax_claimed_as_dependent')}
+                  />
+                  <span className="field-hint">
+                    NYC school tax credits are excluded when this is checked. Other eligibility rules
+                    and credits are not fully modeled.
+                  </span>
+                </div>
+            )}
             <div className="field">
               <label htmlFor="tax_other_annual_income">
                 Other annual taxable income outside this app ($)
@@ -330,6 +421,21 @@ export function SettingsPage() {
               )}
             </div>
             <div className="field">
+              <label htmlFor="tax_other_local_withheld">
+                Local tax paid or withheld outside this app ($)
+              </label>
+              <input
+                id="tax_other_local_withheld"
+                type="number"
+                min="0"
+                step="0.01"
+                {...form.register('tax_other_local_withheld')}
+              />
+              {form.formState.errors.tax_other_local_withheld && (
+                <FieldError>{form.formState.errors.tax_other_local_withheld.message}</FieldError>
+              )}
+            </div>
+            <div className="field">
               <label htmlFor="tax_other_fica_withheld">
                 Social Security and Medicare paid outside this app ($)
               </label>
@@ -352,8 +458,17 @@ export function SettingsPage() {
                 className="button button--primary"
                 disabled={update.isPending || clearData.isPending}
               >
-                {update.isPending ? 'Saving…' : 'Save settings'}
+                {update.isPending
+                  ? 'Saving…'
+                  : update.isSuccess && !form.formState.isDirty
+                    ? 'Saved'
+                    : 'Save settings'}
               </button>
+              {profileMessage && !form.formState.isDirty && (
+                <p className="field-hint" role="status" aria-live="polite">
+                  {profileMessage}
+                </p>
+              )}
             </div>
           </form>
         </Panel>

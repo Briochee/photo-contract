@@ -158,8 +158,29 @@
 
 .taxGrid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.8rem;
+}
+
+.taxYearBanner {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  border-top: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
+  margin: 0 0 1rem;
+  padding: 0.7rem 0;
+}
+
+.taxYearBanner strong {
+  color: var(--accent);
+  font-size: 1rem;
+}
+
+.taxYearBanner span {
+  color: var(--ink-soft);
+  font-size: 0.86rem;
 }
 
 .taxValue {
