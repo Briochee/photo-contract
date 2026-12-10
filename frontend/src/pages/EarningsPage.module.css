@@ -98,6 +98,14 @@
   background: var(--accent-blue);
 }
 
+.legendEvent {
+  width: 0.65rem !important;
+  height: 0.65rem !important;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--surface-raised);
+}
+
 .chartScroll {
   max-width: 100%;
   overflow-x: auto;
@@ -138,16 +146,44 @@
   stroke: var(--accent-blue);
 }
 
-.grossPoint {
+.eventPoint {
   fill: var(--surface-raised);
-  stroke: var(--accent);
-  stroke-width: 2;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  cursor: help;
 }
 
-.netPoint {
-  fill: var(--surface-raised);
-  stroke: var(--accent-blue);
-  stroke-width: 2;
+.eventPoint:focus {
+  stroke: var(--focus);
+  stroke-width: 4;
+  outline: none;
+}
+
+.chartTooltip {
+  box-sizing: border-box;
+  display: flex;
+  width: 240px;
+  height: 122px;
+  flex-direction: column;
+  gap: 0.2rem;
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-raised);
+  padding: 0.55rem 0.65rem;
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 11px;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.chartTooltip strong {
+  font-size: 12px;
+}
+
+.chartTooltip p {
+  margin: 0;
+  white-space: pre-wrap;
 }
 
 .chartFigure figcaption {

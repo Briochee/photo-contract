@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
@@ -206,5 +206,22 @@ describe('EarningsPage', () => {
         }),
       ),
     )
+  })
+
+  it('shows each earning dot with event details and its tax contribution', async () => {
+    renderPage()
+    const dot = await screen.findByRole('button', {
+      name: /Portrait session.*Estimated tax contribution/,
+    })
+
+    fireEvent.mouseEnter(dot)
+
+    expect(await screen.findByText('Event date: Aug 15, 2026')).toBeInTheDocument()
+    expect(screen.getByText('Date received: Jul 10, 2026')).toBeInTheDocument()
+    expect(screen.getByText('Amount: $1,000.00')).toBeInTheDocument()
+    expect(screen.getByText('Estimated tax contribution: $45.00')).toBeInTheDocument()
+    expect(screen.getByText('Notes: Client approved natural retouching.')).toBeInTheDocument()
+    expect(screen.getByText('2026 tax year')).toBeInTheDocument()
+    expect(screen.getByText('New York City resident income tax')).toBeInTheDocument()
   })
 })

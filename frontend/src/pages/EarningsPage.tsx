@@ -666,8 +666,9 @@ function TaxValue({
 }
 
 function EarningsChart({ data }: { data: EarningsSummary }) {
+  const [activeRecord, setActiveRecord] = useState<string | null>(null)
   const geometry = useMemo(() => {
-    const points = data.timeline
+    const timeline = data.timeline
     const width = 800
     const height = 270
     const left = 62
@@ -676,25 +677,65 @@ function EarningsChart({ data }: { data: EarningsSummary }) {
     const bottom = 42
     const plotWidth = width - left - right
     const plotHeight = height - top - bottom
-    const max = Math.max(...points.map((point) => point.taxable_income_cents), 100)
+    const max = Math.max(
+      ...data.records.flatMap((record) => [
+        record.taxable_income_cents,
+        record.taxable_income_cents - record.cash_expenses_cents,
+      ]),
+      data.baseline.taxable_income_cents,
+      data.baseline.net_cents,
+      100,
+    )
     const x = (index: number) =>
-      left + (points.length > 1 ? (index / (points.length - 1)) * plotWidth : plotWidth / 2)
+      left +
+      (timeline.length > 1 ? (index / (timeline.length - 1)) * plotWidth : plotWidth / 2)
     const y = (value: number) => top + plotHeight - (value / max) * plotHeight
-    const gross = points
-      .map((point, index) => `${x(index)},${y(point.taxable_income_cents)}`)
-      .join(' ')
-    const net = points.map((point, index) => `${x(index)},${y(point.net_cents)}`).join(' ')
+    const rangeStart = Date.parse(`${data.from_date}T00:00:00Z`)
+    const rangeEnd = Date.parse(`${data.through_date}T00:00:00Z`)
+    const rangeLength = Math.max(rangeEnd - rangeStart, 1)
+    const dateX = (value: string) => {
+      const timestamp = Date.parse(`${value}T00:00:00Z`)
+      const fraction = Math.max(0, Math.min(1, (timestamp - rangeStart) / rangeLength))
+      return left + fraction * plotWidth
+    }
+    const recordPoints = data.records
+      .map((record) => {
+        const eventDateIsInRange =
+          record.event_date !== null &&
+          record.event_date >= data.from_date &&
+          record.event_date <= data.through_date
+        const date = eventDateIsInRange ? record.event_date! : record.earned_at
+        const taxableIncome = record.taxable_income_cents
+        return {
+          record,
+          date,
+          x: dateX(date),
+          grossY: y(taxableIncome),
+          netY: y(taxableIncome - record.cash_expenses_cents),
+        }
+      })
+      .sort((a, b) => a.date.localeCompare(b.date) || a.record.id.localeCompare(b.record.id))
+    const baselinePoint = {
+      x: left,
+      grossY: y(data.baseline.taxable_income_cents),
+      netY: y(data.baseline.net_cents),
+    }
+    const linePoints = recordPoints.length
+      ? [baselinePoint, ...recordPoints]
+      : [baselinePoint, { ...baselinePoint, x: left + plotWidth }]
+    const gross = linePoints.map(({ x, grossY }) => `${x},${grossY}`).join(' ')
+    const net = linePoints.map(({ x, netY }) => `${x},${netY}`).join(' ')
     const labels = [
       ...new Set([
         0,
-        Math.floor((points.length - 1) / 4),
-        Math.floor((points.length - 1) / 2),
-        Math.floor((3 * (points.length - 1)) / 4),
-        points.length - 1,
+        Math.floor((timeline.length - 1) / 4),
+        Math.floor((timeline.length - 1) / 2),
+        Math.floor((3 * (timeline.length - 1)) / 4),
+        timeline.length - 1,
       ]),
     ]
-      .filter((index) => index >= 0 && index < points.length)
-      .map((index) => ({ x: x(index), label: points.at(index)?.label ?? '' }))
+      .filter((index) => index >= 0 && index < timeline.length)
+      .map((index) => ({ x: x(index), label: timeline.at(index)?.label ?? '' }))
     return {
       width,
       height,
@@ -708,8 +749,9 @@ function EarningsChart({ data }: { data: EarningsSummary }) {
       gross,
       net,
       labels,
+      recordPoints,
     }
-  }, [data.timeline])
+  }, [data.baseline, data.from_date, data.records, data.through_date, data.timeline])
 
   const gridValues = [geometry.max, geometry.max / 2, 0]
   return (
@@ -721,18 +763,23 @@ function EarningsChart({ data }: { data: EarningsSummary }) {
         <span>
           <i className={styles.legendNet} /> After fees and expenses
         </span>
+        <span>
+          <i className={styles.legendEvent} /> Event / other income
+        </span>
       </div>
       <div className={styles.chartScroll}>
         <svg
           className={styles.chart}
           viewBox={`0 0 ${geometry.width} ${geometry.height}`}
-          role="img"
+          role="group"
           aria-label={`Earnings excluding sales tax and after fees from ${dateLabel(data.from_date)} to ${dateLabel(data.through_date)}`}
         >
           <title>Earnings over time</title>
           <desc>
-            Earnings exclude collected sales tax. The second line subtracts recorded processor fees
-            and expenses.
+            Lines begin at the selected range using the prior period's last recorded income, or zero
+            when there is no earlier record, then connect records in date order. Each dot marks a
+            recorded invoice payment or other income. Earnings exclude collected sales tax, and the
+            second line subtracts recorded fees and expenses.
           </desc>
           {gridValues.map((value, index) => {
             const y = geometry.top + geometry.plotHeight * (index / 2)
@@ -753,44 +800,74 @@ function EarningsChart({ data }: { data: EarningsSummary }) {
           })}
           <polyline points={geometry.gross} className={styles.grossLine} />
           <polyline points={geometry.net} className={styles.netLine} />
-          {data.timeline.map((point, index) => (
-            <g key={point.date}>
-              <circle
-                cx={
-                  geometry.left +
-                  (data.timeline.length > 1
-                    ? (index / (data.timeline.length - 1)) * geometry.plotWidth
-                    : geometry.plotWidth / 2)
-                }
-                cy={
-                  geometry.top +
-                  geometry.plotHeight -
-                  (point.taxable_income_cents / geometry.max) * geometry.plotHeight
-                }
-                r="3.2"
-                className={styles.grossPoint}
+          {geometry.recordPoints.map(({ record, x, grossY }) => {
+            const showOnLeft = x > geometry.width * 0.62
+            const showAbove = grossY > geometry.top + 115
+            const tooltipX = showOnLeft ? x - 252 : x + 12
+            const tooltipY = showAbove ? grossY - 126 : grossY + 12
+            const eventDate = record.event_date ? dateLabel(record.event_date) : null
+            const receivedDate = dateLabel(record.earned_at)
+            const taxContribution = !data.tax_estimate
+              ? data.tax_schedule_available
+                ? 'Not estimated until the tax profile is complete'
+                : `Unavailable: ${new Date().getFullYear()} tax schedules are not included`
+              : record.earned_at.slice(0, 4) === String(data.tax_estimate.tax_year)
+                ? money(record.tax_contribution_cents)
+                : `Outside the ${data.tax_estimate.tax_year} tax year`
+            const description = [
+              record.description,
+              record.source === 'invoice_payment' ? 'Invoice payment' : 'Other income',
+              `Amount: ${money(record.gross_cents)}`,
+              `Date: ${eventDate ? `${eventDate} (event), received ${receivedDate}` : receivedDate}`,
+              `Estimated tax contribution: ${taxContribution}`,
+              record.notes ? `Notes: ${record.notes}` : '',
+            ]
+              .filter(Boolean)
+              .join('. ')
+            return (
+              <g
+                key={record.id}
+                onMouseEnter={() => setActiveRecord(record.id)}
+                onMouseLeave={() => setActiveRecord(null)}
+                onFocus={() => setActiveRecord(record.id)}
+                onBlur={() => setActiveRecord(null)}
               >
-                <title>{`${point.label}: earnings excluding sales tax ${money(point.taxable_income_cents)}`}</title>
-              </circle>
-              <circle
-                cx={
-                  geometry.left +
-                  (data.timeline.length > 1
-                    ? (index / (data.timeline.length - 1)) * geometry.plotWidth
-                    : geometry.plotWidth / 2)
-                }
-                cy={
-                  geometry.top +
-                  geometry.plotHeight -
-                  (point.net_cents / geometry.max) * geometry.plotHeight
-                }
-                r="3.2"
-                className={styles.netPoint}
-              >
-                <title>{`${point.label}: after fees ${money(point.net_cents)}`}</title>
-              </circle>
-            </g>
-          ))}
+                <circle
+                  cx={x}
+                  cy={grossY}
+                  r="6"
+                  className={styles.eventPoint}
+                  tabIndex={0}
+                  role="button"
+                  aria-label={description}
+                >
+                  <title>{description}</title>
+                </circle>
+                {activeRecord === record.id && (
+                  <foreignObject
+                    x={tooltipX}
+                    y={tooltipY}
+                    width="240"
+                    height="122"
+                    className={styles.tooltipObject}
+                    aria-hidden="true"
+                  >
+                    <div className={styles.chartTooltip}>
+                      <strong>{record.description}</strong>
+                      <span>
+                        {record.source === 'invoice_payment' ? 'Invoice payment' : 'Other income'}
+                      </span>
+                      {eventDate && <span>Event date: {eventDate}</span>}
+                      <span>Date received: {receivedDate}</span>
+                      <span>Amount: {money(record.gross_cents)}</span>
+                      <span>Estimated tax contribution: {taxContribution}</span>
+                      {record.notes && <p>Notes: {record.notes}</p>}
+                    </div>
+                  </foreignObject>
+                )}
+              </g>
+            )
+          })}
           {geometry.labels.map((item, index) => (
             <text
               key={`${item.label}-${index}`}
@@ -805,8 +882,12 @@ function EarningsChart({ data }: { data: EarningsSummary }) {
         </svg>
       </div>
       <figcaption>
-        Invoice payments are counted when received. “After fees and expenses” deducts processor fees
-        and expenses recorded with manual income.
+        Lines start at the selected range from the previous period's last recorded income (or zero
+        when there is none) and connect records in date order; dots appear only for recorded invoice
+        payments and other income. Invoice payments use an event date when it falls in the selected
+        period and otherwise use the received date. Focus or hover over a dot for its details. Tax
+        contribution shows the estimated change in total tax if that record were removed, so amounts
+        are not additive.
       </figcaption>
     </figure>
   )
